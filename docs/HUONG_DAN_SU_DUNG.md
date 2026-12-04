@@ -1,0 +1,96 @@
+# Hướng dẫn sử dụng Chia KPI
+
+Ứng dụng chia KPI tháng của cửa hàng cho từng nhân viên theo từng ngày, theo đúng cách tính của file Excel `Chia KPI.xlsx`.
+
+Quy tắc cố định: **QUẢN LÝ luôn nhận 100% target ngày của cửa hàng.** Nhân viên khác nhận target ngày × %dt (số bill × %bill).
+
+## 1. Cài đặt
+
+1. Tải `Chia.KPI_<phiên bản>_x64-setup.exe` ở trang **Releases** của dự án và chạy. Không cần quyền admin.
+2. Mở **Chia KPI** từ Start Menu. Không cần cài PostgreSQL hay gì thêm: dữ liệu lưu trong CSDL tích hợp trên máy. Lần mở đầu tiên chậm hơn vài giây.
+3. Windows có thể cảnh báo "Unknown publisher": bấm **More info → Run anyway**.
+
+## 2. Việc hằng tháng: 4 bước
+
+Thanh bên trái đánh số theo thứ tự làm việc. Chọn **Cửa hàng** và **Kỳ KPI** (tháng) ở thanh trên cùng.
+
+![Tổng quan](huong-dan/tong-quan.png)
+
+### Bước 1. Nhập dữ liệu tháng
+
+![Nhập dữ liệu tháng](huong-dan/nhap-du-lieu.png)
+
+1. Bấm **Chọn file Excel…**, chọn file Chia KPI của tháng (`.xlsx`, `.xls`, `.ods`).
+2. Xem trước: cửa hàng, tháng, target doanh thu, số nhân viên, các cảnh báo.
+3. Kiểm tra bảng **Ghép cột Taget ngay** (xem mục 3).
+4. Bấm **Lưu vào ứng dụng**. File gốc không bị sửa.
+
+Không có file? Dùng **Hoặc tạo tháng mới**: nhập tháng, vòng tua, doanh thu TB/bill, quà. Bảng ca và sơ đồ cây được chép từ tháng trước.
+
+Phần **Target tháng** và **Phân bổ theo ca** bên dưới cho sửa vòng tua, doanh thu TB/bill, quà, số người và % mỗi ca. Target doanh thu và tổng bill tính lại ngay. Bấm **Lưu cấu hình** để áp dụng.
+
+### Bước 2. Ca & sơ đồ cây
+
+![Ca và sơ đồ cây](huong-dan/ca-so-do.png)
+
+- Chọn Quản lý, trưởng ca, và nhân viên cho từng vị trí PV.
+- **Thêm vị trí** / **Xoá** để đổi số người trong ca; đổi ca của vị trí bằng ô PV.
+- %dt, bill tháng, %bill của từng người tính lại ngay khi đổi. Bấm **Lưu sơ đồ** để áp dụng, **Hoàn tác** để bỏ.
+
+### Bước 3. Tạo & duyệt KPI
+
+![Tạo và duyệt KPI](huong-dan/tao-duyet-kpi.png)
+
+1. **Import target ngày**: nếu đã nhập workbook ở bước 1 thì đã có; muốn thay chỉ target ngày thì **Import file khác…** (cũng có bảng ghép cột).
+2. **Kiểm tra cấu hình**: phải không còn cảnh báo đỏ.
+3. **Tạo KPI**: mỗi lần tạo là một phiên bản mới, bản cũ giữ nguyên.
+4. **Xem trước** rồi **Duyệt**. Bản đã duyệt không sửa được; muốn thay phải tạo bản mới và xác nhận thay thế.
+
+### Bước 4. Xuất Excel
+
+![Xuất Excel](huong-dan/xuat-excel.png)
+
+- **File import KPI nhân viên**: đúng mẫu sheet `KPI target nhân viên ngày` (tiêu đề, mã cột, mỗi nhân viên mỗi ngày một dòng), dùng để import vào hệ thống.
+- **Tổng hợp tháng**: mỗi nhân viên một dòng, tổng 9 chỉ số.
+- **KPI một nhân viên**: như file import, chỉ một người.
+
+File xuất luôn là file mới, không ghi đè file Excel đã nhập.
+
+## 3. File Excel đổi tên cột, thêm cột, đổi thứ tự
+
+Ứng dụng **không** đòi tên cột giống y hệt. Với sheet `Taget ngay` (sheet có thể tên `Target ngày`):
+
+1. **Theo tên**: không phân biệt hoa/thường, có dấu/không dấu, khoảng trắng, và hiểu viết tắt `SL` = Sản lượng, `DT` = Doanh thu, `NH` = Ngành hàng, `TU` = Thức uống, `TA` = Thức ăn. Ví dụ `SL combo khuya` = `Sản lượng COMBO KHUYA`.
+2. **Theo vị trí**: không khớp tên thì lấy cột ở đúng vị trí như file mẫu (C…W). Cột này hiện nhãn vàng **theo vị trí**: hãy nhìn lại cho chắc.
+3. **Bạn chọn**: ở bảng **Ghép cột Taget ngay**, chọn cột đúng trong danh sách (có chữ cái cột A, B, C… và tiêu đề). Lựa chọn được **nhớ** cho các file sau. Chọn **Tự động** để bỏ.
+
+Chưa xác định được cột nào thì nhãn đỏ **chưa có**, và ứng dụng chặn lưu cho tới khi bạn chọn.
+
+Sheet `So do` đọc theo nhãn dòng (`Ca làm việc`, `Quản lý`, `Trưởng ca sáng/tối/khuya`, `PV (18h-4h)`…), cũng không phân biệt hoa/thường và dấu, nên thêm/bớt ca hay vị trí không cần sửa ứng dụng.
+
+## 4. Tra cứu
+
+**Xem KPI**: lọc theo phiên bản, ngày, mã NV, nhóm, ca, nhóm chỉ số. Bấm một dòng để so với target cửa hàng của ngày đó. Dòng QUẢN LÝ tô vàng.
+
+![Xem KPI](huong-dan/xem-kpi.png)
+
+**Nhân viên**: thêm, sửa, ngừng làm, đổi vai trò; thêm vai trò mới. Mã nhân viên phải khớp mã trong sơ đồ cây.
+
+![Nhân viên](huong-dan/nhan-vien.png)
+
+## 5. Cài đặt, sao lưu
+
+- **Cơ sở dữ liệu**: mặc định **CSDL tích hợp**. Chọn **PostgreSQL riêng** chỉ khi nhiều máy dùng chung một máy chủ.
+- **Sao lưu…**: ghi toàn bộ dữ liệu ra một file `.json`. Nên làm sau mỗi lần duyệt KPI tháng.
+- **Khôi phục…**: thay toàn bộ dữ liệu bằng file sao lưu (có hỏi xác nhận; file hỏng thì dữ liệu hiện tại giữ nguyên).
+- Gặp lỗi: gửi file log ở đường dẫn **Nhật ký (log)** trong màn hình Cài đặt.
+
+## 6. Lỗi thường gặp
+
+| Thông báo | Cách xử lý |
+|---|---|
+| Chưa xác định cột '…' | Chọn cột tương ứng trong bảng **Ghép cột Taget ngay** |
+| thiếu sheet 'So do' | File phải có sheet sơ đồ tên `So do` (hoa/thường, dấu không quan trọng) |
+| không tìm thấy dòng tiêu đề 'Ngày' | Cột A của sheet Taget ngay cần một ô tiêu đề `Ngày` phía trên các ngày |
+| Dòng N: '…' không phải số | Sửa ô đó trong Excel (ô trống hoặc có chữ) rồi nhập lại |
+| Không mở được file .xls | Mở bằng Excel, lưu lại dạng `.xlsx` |

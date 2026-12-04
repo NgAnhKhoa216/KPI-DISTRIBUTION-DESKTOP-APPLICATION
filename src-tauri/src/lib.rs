@@ -65,6 +65,7 @@ pub fn run() {
             commands::import_workbook,
             commands::preview_daily_targets,
             commands::import_daily_targets,
+            commands::set_daily_column,
             commands::generate_kpis,
             commands::approve_calculation,
             commands::load_kpis,

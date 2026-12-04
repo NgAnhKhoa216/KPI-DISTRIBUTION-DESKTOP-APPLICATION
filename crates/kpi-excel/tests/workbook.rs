@@ -16,7 +16,7 @@ fn workbook() -> PathBuf {
 
 #[test]
 fn reads_so_do_like_fixture() {
-    let wb = read_workbook(&workbook()).unwrap();
+    let wb = read_workbook(&workbook(), &Default::default()).unwrap();
     let (params, mut shifts, tree) = so_do_input();
     assert_eq!(wb.params, params);
     shifts.sort_by_key(|s| ["9-19", "12-22", "14-24", "18-4", "21-7"].iter().position(|c| *c == s.code));
@@ -26,12 +26,12 @@ fn reads_so_do_like_fixture() {
 
 #[test]
 fn reads_daily_targets_and_employees_like_fixture() {
-    let wb = read_workbook(&workbook()).unwrap();
+    let wb = read_workbook(&workbook(), &Default::default()).unwrap();
     assert!(wb.daily.issues.is_empty(), "{:?}", wb.daily.issues);
     assert_eq!(wb.daily.days, daily_targets());
     assert_eq!(wb.employees, employees());
     assert_eq!(wb.store_code.as_deref(), Some("7"));
-    let alone = read_daily_targets(&workbook()).unwrap();
+    let alone = read_daily_targets(&workbook(), &Default::default()).unwrap();
     assert_eq!(alone.days, wb.daily.days);
 }
 
@@ -45,7 +45,7 @@ fn shift_labels() {
 
 #[test]
 fn export_round_trip() {
-    let wb = read_workbook(&workbook()).unwrap();
+    let wb = read_workbook(&workbook(), &Default::default()).unwrap();
     let targets = compute_targets(&wb.params);
     let alloc = allocate(&targets, &wb.params, &wb.shifts, &wb.tree);
     let gen = generate_daily_kpis(&wb.employees, &wb.daily.days, &alloc.by_code);
@@ -96,7 +96,7 @@ fn bad_files_give_clear_errors() {
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join("x.xls");
     std::fs::write(&p, b"not excel").unwrap();
-    let e = read_workbook(&p).unwrap_err().to_string();
+    let e = read_workbook(&p, &Default::default()).unwrap_err().to_string();
     assert!(e.contains(".xlsx"), "{e}");
     std::fs::remove_dir_all(dir).ok();
 }
@@ -106,7 +106,7 @@ fn bad_files_give_clear_errors() {
 /// text; numbers must match the workbook's cached formula results.
 #[test]
 fn export_matches_original_sheet() {
-    let wb = read_workbook(&workbook()).unwrap();
+    let wb = read_workbook(&workbook(), &Default::default()).unwrap();
     let targets = compute_targets(&wb.params);
     let alloc = allocate(&targets, &wb.params, &wb.shifts, &wb.tree);
     let gen = generate_daily_kpis(&wb.employees, &wb.daily.days, &alloc.by_code);
@@ -141,4 +141,44 @@ fn export_matches_original_sheet() {
     assert_eq!(cells, 427 * 17);
     assert_eq!(ours.height(), orig.height(), "no extra rows");
     std::fs::remove_dir_all(dir).ok();
+}
+
+/// December 2026 workbook from the store: `Taget ngay` headers renamed ("SL combo khuya",
+/// "Điểm NH", "Điểm bắp", lower case). Columns are still found, by name or by position.
+#[test]
+fn renamed_headers_still_import() {
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/Chia KPI 2026-12.xlsx");
+    let wb = read_workbook(&p, &Default::default()).unwrap();
+    assert!(wb.daily.issues.is_empty(), "{:?}", wb.daily.issues);
+    assert_eq!(wb.daily.days.len(), 31);
+    let how = |f: &str| wb.daily.columns.iter().find(|m| m.field == f).unwrap().clone();
+    assert_eq!(how("Sản lượng COMBO KHUYA").how, "tên");
+    assert_eq!(how("Sản lượng COMBO KHUYA").header, "SL combo khuya");
+    assert_eq!(how("Điểm NGÀNH HÀNG").how, "tên");
+    assert_eq!(how("Điểm BẮP RANG BƠ").how, "vị trí");
+    assert_eq!(how("Điểm BẮP RANG BƠ").col, Some(22));
+    let d1 = &wb.daily.days[0];
+    assert_eq!((d1.points_drink, d1.points_food, d1.points_combo), (135.0, 81.0, 141.0));
+    assert_eq!(wb.params.month.to_string(), "2026-12-01");
+}
+
+/// Columns moved: name matching wins over position, and a user's choice wins over both.
+#[test]
+fn column_choice_and_moved_columns() {
+    let w = |i: u32, h: &str| (i, h.to_string());
+    let headers = vec![w(0, "Ngày"), w(1, "Chi nhánh"), w(2, "Số bill"), w(3, "Cột lạ")];
+    let mut aliases = ColumnAliases::new();
+    aliases.insert("Doanh thu tổng".into(), "Cột lạ".into());
+    let m = match_columns(&headers, 0, &aliases);
+    let get = |f: &str| m.iter().find(|x| x.field == f).unwrap();
+    assert_eq!((get("Số bill").col, get("Số bill").how.as_str()), (Some(2), "tên"));
+    assert_eq!(
+        (get("Doanh thu tổng").col, get("Doanh thu tổng").how.as_str()),
+        (Some(3), "đã chọn")
+    );
+    // col 2 (C) is taken by name, col 3 by choice: nothing left for the rest
+    assert_eq!(get("Doanh thu ngành hàng").col, None);
+    assert_eq!(key("SL  Combo   KHUYA"), key("Sản lượng COMBO KHUYA"));
+    assert_eq!(col_letter(0), "A");
+    assert_eq!(col_letter(27), "AB");
 }

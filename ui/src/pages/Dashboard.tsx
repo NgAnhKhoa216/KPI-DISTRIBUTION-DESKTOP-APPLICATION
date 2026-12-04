@@ -17,7 +17,7 @@ export default function Dashboard({ go }: { go: (p: PageId) => void }) {
         </Empty>
       </Panel>
     );
-  if (!view) return loadingView ? <Loading /> : <Empty title="Chưa có kỳ KPI">Tạo tháng mới ở Cấu hình tháng.</Empty>;
+  if (!view) return loadingView ? <Loading /> : <Empty title="Chưa có kỳ KPI">Tạo tháng mới ở bước 1 "Nhập dữ liệu tháng".</Empty>;
 
   const a = view.allocation;
   const latest = view.calculations[0];

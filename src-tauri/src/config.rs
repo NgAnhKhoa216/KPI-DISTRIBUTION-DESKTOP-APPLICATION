@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 pub struct AppConfig {
     /// postgres://user:password@host:5432/database
     pub database_url: String,
+    /// Columns of `Taget ngay` picked by hand (field → header text), reused for later files.
+    #[serde(default)]
+    pub daily_columns: kpi_excel::ColumnAliases,
 }
 
 pub fn path(dir: &Path) -> PathBuf {
@@ -33,6 +36,7 @@ mod tests {
         assert_eq!(super::load(&dir).database_url, "");
         let c = super::AppConfig {
             database_url: "postgres://a:b@localhost/kpi".into(),
+            ..Default::default()
         };
         super::save(&dir, &c).unwrap();
         assert_eq!(super::load(&dir).database_url, c.database_url);

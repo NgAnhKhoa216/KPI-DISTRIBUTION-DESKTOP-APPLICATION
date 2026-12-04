@@ -38,7 +38,7 @@ export default function Review() {
   );
 
   if (!v) return app.loadingView ? <Loading /> : <Empty title="Chưa có kỳ KPI" />;
-  if (!calcs.length) return <Empty title="Chưa có KPI cho tháng này">Tạo KPI ở màn hình Tạo KPI ngày.</Empty>;
+  if (!calcs.length) return <Empty title="Chưa có KPI cho tháng này">Tạo KPI ở bước 3 "Tạo &amp; duyệt KPI".</Empty>;
 
   const metrics = METRICS.filter((m) => f.group === "all" || m.group === f.group);
   const roles = [...new Set((rows ?? []).map((r) => r.employee_role_name))];

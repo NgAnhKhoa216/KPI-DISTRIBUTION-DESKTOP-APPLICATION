@@ -4,6 +4,8 @@
 
 Quy tắc bắt buộc: **QUẢN LÝ = 100% target ngày của cửa hàng.**
 
+**Hướng dẫn sử dụng: [docs/HUONG_DAN_SU_DUNG.md](docs/HUONG_DAN_SU_DUNG.md)**
+
 ## Giai đoạn
 1. Reverse engineer Excel, đặc tả công thức, test đối chiếu (`docs/phase1/`)
 2. Rust KPI Calculation Engine + PostgreSQL

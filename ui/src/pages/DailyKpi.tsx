@@ -3,6 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import type { PageId } from "../App";
 import { api, isManagerRole, METRICS, type DailyEmployeeKpi, type DailyPreview } from "../api";
 import { useApp } from "../app-context";
+import { ColumnMap } from "../components/ColumnMap";
 import { DataTable } from "../components/DataTable";
 import { Badge, Button, Empty, Loading, PageHeader, Panel, STATUS, Warnings } from "../components/ui";
 import { dateLabel, dateTime, monthLabel, num } from "../format";
@@ -10,12 +11,12 @@ import { EXCEL_FILTER } from "./Monthly";
 
 const DAY_COLS: { key: string; label: string }[] = [
   { key: "revenue_total", label: "Doanh thu tổng" },
-  { key: "points_drink", label: "Điểm THỨC UỐNG" },
-  { key: "points_food", label: "Điểm THỨC ĂN" },
-  { key: "points_combo", label: "Điểm COMBO" },
-  { key: "points_gift", label: "Điểm QUÀ" },
-  { key: "qty_drink", label: "SL THỨC UỐNG" },
-  { key: "qty_gift", label: "SL QUÀ" },
+  { key: "points_drink", label: "Điểm Thức uống" },
+  { key: "points_food", label: "Điểm Thức ăn" },
+  { key: "points_combo", label: "Điểm Combo" },
+  { key: "points_gift", label: "Điểm Quà" },
+  { key: "qty_drink", label: "SL Thức uống" },
+  { key: "qty_gift", label: "SL Quà" },
   { key: "bill_count", label: "Số bill" },
 ];
 
@@ -51,12 +52,11 @@ export default function DailyKpi({ go }: { go: (p: PageId) => void }) {
     if (latest) api.loadKpis(latest.id).then(setRows).catch(app.fail);
   }, [latest, app.fail]);
 
-  if (!v) return app.loadingView ? <Loading /> : <Empty title="Chưa có kỳ KPI">Chọn cửa hàng và tháng ở thanh trên, hoặc tạo tháng ở Cấu hình tháng.</Empty>;
+  if (!v) return app.loadingView ? <Loading /> : <Empty title="Chưa có kỳ KPI">Chọn cửa hàng và tháng ở thanh trên, hoặc tạo tháng ở bước 1 "Nhập dữ liệu tháng".</Empty>;
   const approved = v.calculations.find((c) => c.status === "APPROVED");
 
-  async function pick() {
-    const path = await open({ multiple: false, filters: EXCEL_FILTER });
-    if (typeof path !== "string" || !v) return;
+  async function read(path: string) {
+    if (!v) return;
     setBusy("read");
     try {
       setFile({ path, p: await api.previewDailyTargets(path, v.params.month) });
@@ -65,6 +65,11 @@ export default function DailyKpi({ go }: { go: (p: PageId) => void }) {
     } finally {
       setBusy(null);
     }
+  }
+
+  async function pick() {
+    const path = await open({ multiple: false, filters: EXCEL_FILTER });
+    if (typeof path === "string") await read(path);
   }
 
   async function saveImport() {
@@ -135,7 +140,7 @@ export default function DailyKpi({ go }: { go: (p: PageId) => void }) {
 
   return (
     <>
-      <PageHeader title="Tạo KPI ngày" description={`${app.store?.name} · ${monthLabel(v.params.month)}. Quản lý nhận 100% target ngày; nhân viên khác nhận target × %dt, số bill × %bill.`} />
+      <PageHeader title="Tạo & duyệt KPI" description={`${app.store?.name} · ${monthLabel(v.params.month)}. Quản lý nhận 100% target ngày; nhân viên khác nhận target × %dt, số bill × %bill.`} />
       <div className="max-w-[1200px] pl-3">
         <Step n={1} title="Import target ngày" done={hasDays && !file}>
           <Panel
@@ -158,6 +163,7 @@ export default function DailyKpi({ go }: { go: (p: PageId) => void }) {
             {file && (
               <>
                 <Warnings items={[...file.p.file.issues, ...file.p.warnings]} empty={`${file.p.file.days.length} ngày hợp lệ, đủ tháng.`} />
+                <ColumnMap file={file.p.file} onChange={() => void read(file.path)} />
                 <DataTable
                   search={false}
                   pageSize={31}

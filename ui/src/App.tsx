@@ -13,15 +13,16 @@ import SettingsPage from "./pages/Settings";
 
 export type PageId = "dashboard" | "employees" | "shifts" | "monthly" | "daily" | "review" | "export" | "settings";
 
-const NAV: { id: PageId; label: string; group: string }[] = [
-  { id: "dashboard", label: "Tổng quan", group: "Theo dõi" },
-  { id: "monthly", label: "Cấu hình tháng", group: "Thiết lập" },
-  { id: "employees", label: "Nhân viên", group: "Thiết lập" },
-  { id: "shifts", label: "Ca & sơ đồ cây", group: "Thiết lập" },
-  { id: "daily", label: "Tạo KPI ngày", group: "KPI" },
-  { id: "review", label: "Xem KPI", group: "KPI" },
-  { id: "export", label: "Xuất Excel", group: "KPI" },
-  { id: "settings", label: "Cài đặt", group: "Hệ thống" },
+/** Steps 1-4 are the monthly routine, in order; the rest is looked at or changed when needed. */
+const NAV: { id: PageId; label: string; step?: number; group: string }[] = [
+  { id: "dashboard", label: "Tổng quan", group: "" },
+  { id: "monthly", label: "Nhập dữ liệu tháng", step: 1, group: "Hằng tháng" },
+  { id: "shifts", label: "Ca & sơ đồ cây", step: 2, group: "Hằng tháng" },
+  { id: "daily", label: "Tạo & duyệt KPI", step: 3, group: "Hằng tháng" },
+  { id: "export", label: "Xuất Excel", step: 4, group: "Hằng tháng" },
+  { id: "review", label: "Xem KPI", group: "Tra cứu" },
+  { id: "employees", label: "Nhân viên", group: "Tra cứu" },
+  { id: "settings", label: "Cài đặt", group: "Tra cứu" },
 ];
 
 export default function App() {
@@ -39,23 +40,29 @@ function Shell() {
 
   return (
     <div className="flex h-full">
-      <nav className="flex w-56 shrink-0 flex-col bg-ink text-white/85" aria-label="Điều hướng chính">
+      <nav className="flex w-60 shrink-0 flex-col bg-ink text-white/85" aria-label="Điều hướng chính">
         <div className="px-5 pt-5 pb-4">
           <div className="text-[15px] font-semibold text-white">Chia KPI</div>
           <div className="text-[12px] text-white/60">KPI nhân viên theo ngày</div>
         </div>
         {[...new Set(NAV.map((n) => n.group))].map((g) => (
           <div key={g} className="mb-2">
-            <div className="px-5 py-1 text-[11px] text-white/45">{g}</div>
+            {g && <div className="px-5 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-white/45 uppercase">{g}</div>}
             {NAV.filter((n) => n.group === g).map((n) => (
               <button
                 key={n.id}
                 onClick={() => setPage(n.id)}
                 aria-current={current === n.id ? "page" : undefined}
-                className={`block w-full border-l-[3px] px-5 py-1.5 text-left ${
+                className={`flex w-full items-center gap-2.5 border-l-[3px] px-5 py-2 text-left ${
                   current === n.id ? "border-gold bg-white/10 font-semibold text-white" : "border-transparent hover:bg-white/5"
                 }`}
               >
+                <span
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${n.step ? "bg-white/15 text-white" : ""}`}
+                  aria-hidden
+                >
+                  {n.step ?? ""}
+                </span>
                 {n.label}
               </button>
             ))}

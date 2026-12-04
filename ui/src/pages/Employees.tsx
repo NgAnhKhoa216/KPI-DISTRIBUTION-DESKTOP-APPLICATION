@@ -94,7 +94,7 @@ export default function Employees() {
           </Button>
         }
       />
-      <div className="grid grid-cols-[minmax(0,1fr)_300px] gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)_240px] gap-4">
         <Panel>
           <DataTable
             rows={rows}

@@ -90,7 +90,15 @@ export type DailyEmployeeKpi = {
   kpi: KpiValues;
   tree_rule_warning: string;
 };
-export type DailyTargetsFile = { store_name: string | null; days: DailyStoreTarget[]; issues: string[] };
+/** How one field of Taget ngay was found: "đã chọn" (by the user), "tên" (same name), "vị trí" (template column), "" (not found). */
+export type ColumnMatch = { field: string; col: number | null; header: string; how: string };
+export type DailyTargetsFile = {
+  store_name: string | null;
+  days: DailyStoreTarget[];
+  issues: string[];
+  columns: ColumnMatch[];
+  headers: [number, string][];
+};
 export type DailyPreview = { file: DailyTargetsFile; warnings: string[]; importable: boolean };
 export type WorkbookPreview = {
   data: {
@@ -147,19 +155,20 @@ export const api = {
     invoke<number>("export_excel", { calcId, kind, employeeCode, path }),
   backupDb: (path: string) => invoke<void>("backup_db", { path }),
   restoreDb: (path: string) => invoke<void>("restore_db", { path }),
+  setDailyColumn: (field: string, header: string | null) => invoke<void>("set_daily_column", { field, header }),
 };
 
-/** The 9 output metrics, in the order of the output sheet (columns H..P). */
+/** The 9 output metrics, in the order of the output sheet (columns H..P). Short labels for the screen; the Excel export keeps the original headers. */
 export const METRICS: { key: keyof KpiValues; label: string; group: "bill" | "points" | "qty" }[] = [
   { key: "bill_count", label: "Số bill", group: "bill" },
-  { key: "points_drink", label: "Điểm BIA / THỨC UỐNG", group: "points" },
-  { key: "points_combo", label: "Điểm COMBO", group: "points" },
-  { key: "points_gift", label: "Điểm QUÀ TẶNG", group: "points" },
-  { key: "points_food", label: "Điểm THỨC ĂN", group: "points" },
-  { key: "qty_drink", label: "Sản lượng BIA / THỨC UỐNG", group: "qty" },
-  { key: "qty_combo", label: "Sản lượng COMBO", group: "qty" },
-  { key: "qty_gift", label: "Sản lượng QUÀ TẶNG", group: "qty" },
-  { key: "qty_food", label: "Sản lượng THỨC ĂN", group: "qty" },
+  { key: "points_drink", label: "Điểm Bia/TU", group: "points" },
+  { key: "points_combo", label: "Điểm Combo", group: "points" },
+  { key: "points_gift", label: "Điểm Quà", group: "points" },
+  { key: "points_food", label: "Điểm Thức ăn", group: "points" },
+  { key: "qty_drink", label: "SL Bia/TU", group: "qty" },
+  { key: "qty_combo", label: "SL Combo", group: "qty" },
+  { key: "qty_gift", label: "SL Quà", group: "qty" },
+  { key: "qty_food", label: "SL Thức ăn", group: "qty" },
 ];
 
 export const TEAM_LABEL: Record<TeamKind, string> = { Morning: "Ca sáng", Evening: "Ca tối", Night: "Ca khuya" };

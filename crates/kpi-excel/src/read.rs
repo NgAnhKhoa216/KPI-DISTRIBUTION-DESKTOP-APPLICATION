@@ -3,16 +3,20 @@
 //! Layout follows `docs/phase1/FORMULA_SPEC.md`; rows are located by their labels, not fixed
 //! row numbers, so the number of shifts, tree slots, employees and days stays dynamic (D6).
 
-use crate::{norm, Error, Result};
+use crate::{Error, Result};
 use calamine::{open_workbook_auto, Data, DataType, Range, Reader, Sheets};
 use chrono::NaiveDate;
 use kpi_engine::*;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::io::{Read, Seek};
 use std::path::Path;
+use unicode_normalization::UnicodeNormalization;
 
 pub const SHEET_SO_DO: &str = "So do";
 pub const SHEET_DAILY: &str = "Taget ngay";
+/// Other names accepted for the daily sheet.
+const SHEET_DAILY_ALIASES: [&str; 2] = ["Target ngay", "Target ngày"];
 pub const SHEET_OUTPUT: &str = "KPI target nhân viên ngày";
 
 /// `Taget ngay` headers for columns C..W, in `DailyStoreTarget::fields()` order.
@@ -40,6 +44,23 @@ pub const DAILY_HEADERS: [&str; 21] = [
     "Điểm BẮP RANG BƠ",
 ];
 
+/// Columns the user picked by hand: `DAILY_HEADERS` entry → header text in their file.
+pub type ColumnAliases = HashMap<String, String>;
+
+/// Where one `Taget ngay` field was found.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ColumnMatch {
+    /// `DAILY_HEADERS` entry.
+    pub field: String,
+    /// 0-based column, None = not found (import refused until the user picks one).
+    pub col: Option<u32>,
+    /// Header text in the file.
+    pub header: String,
+    /// "đã chọn" (user's choice), "tên" (same name, ignoring case/accents/abbreviations),
+    /// "vị trí" (same column as the original template), "" (not found).
+    pub how: String,
+}
+
 /// Daily targets of one file. Empty or non-numeric cells become NaN and are listed in `issues`;
 /// the engine's validation then rejects the import (`Warning::InvalidNumber`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -48,6 +69,10 @@ pub struct DailyTargetsFile {
     pub store_name: Option<String>,
     pub days: Vec<DailyStoreTarget>,
     pub issues: Vec<String>,
+    /// How each of the 21 fields was matched to a column.
+    pub columns: Vec<ColumnMatch>,
+    /// Header row of the file (col, text), for picking a column by hand.
+    pub headers: Vec<(u32, String)>,
 }
 
 /// Everything the app needs from the workbook to set up one month.
@@ -68,13 +93,17 @@ fn open(path: &Path) -> Result<Sheets<std::io::BufReader<std::fs::File>>> {
 }
 
 fn sheet<RS: Read + Seek>(wb: &mut Sheets<RS>, name: &str) -> Result<Range<Data>> {
-    let want = norm(name);
-    let real = wb
-        .sheet_names()
-        .into_iter()
-        .find(|n| norm(n) == want)
-        .ok_or_else(|| Error::MissingSheet(name.into()))?;
+    let real = real_name(wb, name).ok_or_else(|| Error::MissingSheet(name.into()))?;
     wb.worksheet_range(&real).map_err(|e| Error::Open(e.to_string()))
+}
+
+/// Sheet names compare by `key` (case, accents and spacing ignored), with known alternatives.
+fn real_name<RS: Read + Seek>(wb: &Sheets<RS>, name: &str) -> Option<String> {
+    let mut wanted = vec![key(name)];
+    if name == SHEET_DAILY {
+        wanted.extend(SHEET_DAILY_ALIASES.iter().map(|a| key(a)));
+    }
+    wb.sheet_names().into_iter().find(|n| wanted.contains(&key(n)))
 }
 
 fn cell(r: &Range<Data>, row: u32, col: u32) -> &Data {
@@ -111,7 +140,43 @@ fn date(d: &Data) -> Option<NaiveDate> {
 
 fn find_row(r: &Range<Data>, col: u32, label: &str) -> Option<u32> {
     let (start, end) = (r.start()?, r.end()?);
-    (start.0..=end.0).find(|&row| norm(&text(cell(r, row, col))) == norm(label))
+    (start.0..=end.0).find(|&row| key(&text(cell(r, row, col))) == key(label))
+}
+
+/// Excel column letters: 0 → A, 27 → AB.
+pub fn col_letter(c: u32) -> String {
+    let (mut n, mut out) = (c + 1, String::new());
+    while n > 0 {
+        out.insert(0, (b'A' + ((n - 1) % 26) as u8) as char);
+        n = (n - 1) / 26;
+    }
+    out
+}
+
+/// Comparison key for headers: no accents, lower case, letters/digits only, and the usual
+/// abbreviations spelled out ("SL combo khuya" = "Sản lượng COMBO KHUYA").
+pub fn key(s: &str) -> String {
+    let plain: String = s
+        .nfd()
+        .filter(|c| !unicode_normalization::char::is_combining_mark(*c))
+        .map(|c| match c {
+            'đ' | 'Đ' => 'd',
+            c if c.is_alphanumeric() => c.to_ascii_lowercase(),
+            _ => ' ',
+        })
+        .collect();
+    plain
+        .split_whitespace()
+        .map(|w| match w {
+            "sl" => "san luong",
+            "dt" => "doanh thu",
+            "nh" => "nganh hang",
+            "tu" => "thuc uong",
+            "ta" => "thuc an",
+            w => w,
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// "Ca 9h - 19h" / "PV (9h-19h)" → "9-19".
@@ -126,7 +191,7 @@ pub fn shift_code(label: &str) -> Option<String> {
 }
 
 /// Reads only `Taget ngay` (or the first sheet if it is missing, for a stand-alone daily file).
-pub fn read_daily_targets(path: &Path) -> Result<DailyTargetsFile> {
+pub fn read_daily_targets(path: &Path, aliases: &ColumnAliases) -> Result<DailyTargetsFile> {
     let mut wb = open(path)?;
     let r = match sheet(&mut wb, SHEET_DAILY) {
         Ok(r) => r,
@@ -136,25 +201,65 @@ pub fn read_daily_targets(path: &Path) -> Result<DailyTargetsFile> {
         }
         Err(e) => return Err(e),
     };
-    parse_daily(&r)
+    parse_daily(&r, aliases)
 }
 
-fn parse_daily(r: &Range<Data>) -> Result<DailyTargetsFile> {
-    let header = find_row(r, 0, "Ngày").ok_or_else(|| Error::Layout("không tìm thấy dòng tiêu đề 'Ngày' ở sheet Taget ngay".into()))?;
-    let end = r.end().map(|e| e.1).unwrap_or(0);
-    let headers: Vec<String> = (0..=end).map(|c| norm(&text(cell(r, header, c)))).collect();
-    let mut cols = [0u32; 21];
-    for (i, h) in DAILY_HEADERS.iter().enumerate() {
-        cols[i] = headers
-            .iter()
-            .position(|x| *x == norm(h))
-            .ok_or_else(|| Error::Layout(format!("thiếu cột '{h}' ở sheet Taget ngay")))? as u32;
+/// Finds the column of each field, in this order: the user's choice, then the same name (see
+/// `key`), then the column the original template uses (C..W after "Ngày"), if no other field
+/// claimed it by name. A field not found is reported, not guessed further.
+pub fn match_columns(headers: &[(u32, String)], date_col: u32, aliases: &ColumnAliases) -> Vec<ColumnMatch> {
+    let find = |text: &str| headers.iter().find(|(_, h)| !h.is_empty() && key(h) == key(text));
+    let mut out: Vec<ColumnMatch> = DAILY_HEADERS
+        .iter()
+        .map(|f| {
+            let (hit, how) = match aliases.get(*f).and_then(|a| find(a)) {
+                Some(h) => (Some(h), "đã chọn"),
+                None => (find(f), "tên"),
+            };
+            ColumnMatch {
+                field: f.to_string(),
+                col: hit.map(|h| h.0),
+                header: hit.map(|h| h.1.clone()).unwrap_or_default(),
+                how: if hit.is_some() { how.into() } else { String::new() },
+            }
+        })
+        .collect();
+    let claimed: Vec<u32> = out.iter().filter_map(|m| m.col).collect();
+    for (i, m) in out.iter_mut().enumerate() {
+        let c = date_col + 2 + i as u32;
+        if m.col.is_none() && !claimed.contains(&c) {
+            if let Some((_, h)) = headers.iter().find(|(x, _)| *x == c) {
+                m.col = Some(c);
+                m.header = h.clone();
+                m.how = "vị trí".into();
+            }
+        }
     }
-    let store_col = headers.iter().position(|x| *x == norm("Chi nhánh")).map(|c| c as u32);
+    out
+}
+
+fn parse_daily(r: &Range<Data>, aliases: &ColumnAliases) -> Result<DailyTargetsFile> {
+    let header =
+        find_row(r, 0, "Ngày").ok_or_else(|| Error::Layout("không tìm thấy dòng tiêu đề 'Ngày' (cột A) ở sheet Taget ngay".into()))?;
+    let end = r.end().map(|e| e.1).unwrap_or(0);
+    let headers: Vec<(u32, String)> = (0..=end)
+        .map(|c| (c, text(cell(r, header, c))))
+        .filter(|(_, h)| !h.is_empty())
+        .collect();
+    let columns = match_columns(&headers, 0, aliases);
+    let mut issues: Vec<String> = columns
+        .iter()
+        .filter(|m| m.col.is_none())
+        .map(|m| format!("Chưa xác định cột '{}': chọn cột tương ứng trong bảng ghép cột", m.field))
+        .collect();
+    let headers_key: Vec<String> = (0..=end).map(|c| key(&text(cell(r, header, c)))).collect();
+    let store_col = headers_key.iter().position(|x| *x == key("Chi nhánh")).map(|c| c as u32);
     let mut out = DailyTargetsFile {
         store_name: None,
         days: vec![],
-        issues: vec![],
+        issues: std::mem::take(&mut issues),
+        columns: columns.clone(),
+        headers,
     };
     let last = r.end().map(|e| e.0).unwrap_or(header);
     for row in header + 1..=last {
@@ -171,7 +276,9 @@ fn parse_daily(r: &Range<Data>) -> Result<DailyTargetsFile> {
             out.store_name = store_col.map(|c| text(cell(r, row, c))).filter(|s| !s.is_empty());
         }
         let mut v = [f64::NAN; 21];
-        for (i, &c) in cols.iter().enumerate() {
+        for (i, m) in columns.iter().enumerate() {
+            // a missing column is reported once above
+            let Some(c) = m.col else { continue };
             let raw = cell(r, row, c);
             match number(raw) {
                 Some(x) => v[i] = x,
@@ -211,15 +318,15 @@ fn parse_daily(r: &Range<Data>) -> Result<DailyTargetsFile> {
 
 /// Reads the whole workbook: `So do` (D1, B2:B4, shift table, tree), `Taget ngay`, and the
 /// employee list from `KPI target nhân viên ngày`.
-pub fn read_workbook(path: &Path) -> Result<WorkbookData> {
+pub fn read_workbook(path: &Path, aliases: &ColumnAliases) -> Result<WorkbookData> {
     let mut wb = open(path)?;
     let so_do = sheet(&mut wb, SHEET_SO_DO)?;
     // G10/G11 are formulas (derived TBB); G7:G9 are typed in. Only the formula tells them apart.
     let formulas = wb
-        .worksheet_formula(&real_name(&wb, SHEET_SO_DO))
+        .worksheet_formula(&real_name(&wb, SHEET_SO_DO).unwrap_or_else(|| SHEET_SO_DO.into()))
         .map_err(|e| Error::Open(e.to_string()))?;
     let (params, shifts, tree) = parse_so_do(&so_do, &formulas)?;
-    let daily = parse_daily(&sheet(&mut wb, SHEET_DAILY)?)?;
+    let daily = parse_daily(&sheet(&mut wb, SHEET_DAILY)?, aliases)?;
     let employees = match sheet(&mut wb, SHEET_OUTPUT) {
         Ok(r) => parse_employees(&r),
         Err(Error::MissingSheet(_)) => vec![],
@@ -234,13 +341,6 @@ pub fn read_workbook(path: &Path) -> Result<WorkbookData> {
         employees,
         daily,
     })
-}
-
-fn real_name<RS: Read + Seek>(wb: &Sheets<RS>, name: &str) -> String {
-    wb.sheet_names()
-        .into_iter()
-        .find(|n| norm(n) == norm(name))
-        .unwrap_or_else(|| name.into())
 }
 
 fn num_at(r: &Range<Data>, row: u32, col: u32, what: &str) -> Result<f64> {
@@ -260,7 +360,7 @@ fn parse_so_do(r: &Range<Data>, formulas: &Range<String>) -> Result<(MonthlyPara
     let mut row = head + 1;
     loop {
         let label = text(cell(r, row, 0));
-        if label.is_empty() || norm(&label).starts_with("tổng") {
+        if label.is_empty() || key(&label).starts_with("tong") {
             break;
         }
         let code = shift_code(&label).ok_or_else(|| Error::Layout(format!("So do: không đọc được ca '{label}'")))?;
@@ -275,7 +375,7 @@ fn parse_so_do(r: &Range<Data>, formulas: &Range<String>) -> Result<(MonthlyPara
     }
 
     let top = (row..r.end().map(|e| e.0).unwrap_or(row))
-        .find(|&x| norm(&text(cell(r, x, 1))) == norm("Quản lý"))
+        .find(|&x| key(&text(cell(r, x, 1))) == key("Quản lý"))
         .ok_or_else(|| Error::Layout("So do: không tìm thấy dòng 'Quản lý' của sơ đồ cây".into()))?;
     let name = |row: u32| Some(text(cell(r, row, 2))).filter(|s| !s.is_empty());
     let mut tree = Tree {
@@ -284,14 +384,14 @@ fn parse_so_do(r: &Range<Data>, formulas: &Range<String>) -> Result<(MonthlyPara
     };
     for row in top + 1..=r.end().map(|e| e.0).unwrap_or(top) {
         let slot = text(cell(r, row, 1));
-        let ns = norm(&slot);
+        let ns = key(&slot);
         if ns.is_empty() {
             break;
         }
-        if ns.starts_with("trưởng ca") {
-            let kind = if ns.contains("sáng") {
+        if ns.starts_with("truong ca") {
+            let kind = if ns.contains("sang") {
                 TeamKind::Morning
-            } else if ns.contains("tối") {
+            } else if ns.contains("toi") {
                 TeamKind::Evening
             } else if ns.contains("khuya") {
                 TeamKind::Night
