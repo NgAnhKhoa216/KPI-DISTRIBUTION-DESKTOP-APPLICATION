@@ -221,11 +221,7 @@ pub async fn create_period(st: State<'_, AppState>, store_id: i64, params: Month
     let p = pool(&st).await?;
     let month = params.month.with_day0(0).ok_or("Tháng không hợp lệ")?;
     let params = MonthlyParams { month, ..params };
-    let previous = db::list_periods(&p, store_id)
-        .await
-        .map_err(s)?
-        .into_iter()
-        .find(|x| x.month < month);
+    let source = db::nearest_period(&p, store_id, month).await.map_err(s)?;
     let id = db::create_period(&p, store_id, &params).await.map_err(|e| {
         let m = e.to_string();
         if m.contains("monthly_kpi_periods_store_id_month_key") {
@@ -234,12 +230,17 @@ pub async fn create_period(st: State<'_, AppState>, store_id: i64, params: Month
             m
         }
     })?;
-    if let Some(prev) = previous {
-        let inp = db::load_inputs(&p, prev.id).await.map_err(s)?;
-        db::set_shift_configs(&p, id, &inp.shifts).await.map_err(s)?;
-        db::set_tree(&p, id, &inp.tree).await.map_err(s)?;
+    if let Some(from) = source {
+        db::copy_setup(&p, from, id).await.map_err(s)?;
     }
     Ok(id)
+}
+
+/// Replaces this month's shift table and tree with those of another month of the same store.
+#[tauri::command]
+pub async fn copy_period_setup(st: State<'_, AppState>, from_period_id: i64, to_period_id: i64) -> Res<()> {
+    let p = pool(&st).await?;
+    db::copy_setup(&p, from_period_id, to_period_id).await.map_err(s)
 }
 
 #[tauri::command]

@@ -329,3 +329,40 @@ async fn backup_covers_all_tables(pool: PgPool) {
     ours.sort();
     assert_eq!(live, ours);
 }
+
+/// "Tạo tháng" for a month before the only existing one (11/2026 created after 12/2026 was
+/// imported) copies the shift table and tree from that later month; an empty month can copy later.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn new_month_copies_setup_from_nearest(pool: PgPool) {
+    let nov = seed(&pool).await;
+    let src = load_inputs(&pool, nov).await.unwrap();
+    let store: i64 = sqlx::query_scalar("select store_id from monthly_kpi_periods where id = $1")
+        .bind(nov)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let oct_month = chrono::NaiveDate::from_ymd_opt(2026, 10, 1).unwrap();
+    assert_eq!(nearest_period(&pool, store, oct_month).await.unwrap(), Some(nov));
+    let oct = create_period(
+        &pool,
+        store,
+        &MonthlyParams {
+            month: oct_month,
+            ..src.params.clone()
+        },
+    )
+    .await
+    .unwrap();
+    // an empty month, as created by the old app: fixed by copying
+    assert!(load_inputs(&pool, oct).await.unwrap().shifts.is_empty());
+    copy_setup(&pool, nov, oct).await.unwrap();
+    let got = load_inputs(&pool, oct).await.unwrap();
+    assert_eq!(got.shifts, src.shifts);
+    assert_eq!(got.tree, src.tree);
+    // the allocation of the copy matches the source: no "Ca … không có trong bảng ca"
+    let a = allocate(&compute_targets(&got.params), &got.params, &got.shifts, &got.tree);
+    assert!(a.warnings.is_empty(), "{:?}", a.warnings);
+    // a later month prefers the latest earlier one
+    let dec_month = chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
+    assert_eq!(nearest_period(&pool, store, dec_month).await.unwrap(), Some(nov));
+}

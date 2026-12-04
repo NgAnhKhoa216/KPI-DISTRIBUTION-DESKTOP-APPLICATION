@@ -58,6 +58,7 @@ pub fn run() {
             commands::set_employee_active,
             commands::list_periods,
             commands::create_period,
+            commands::copy_period_setup,
             commands::get_period,
             commands::preview_allocation,
             commands::save_period_setup,

@@ -25,6 +25,12 @@ export default function Shifts() {
 
   if (!app.view) return app.loadingView ? <Loading /> : <Empty title="Chưa có kỳ KPI">Tạo tháng ở bước 1 "Nhập dữ liệu tháng" trước.</Empty>;
   if (!d.tree || !d.params) return <Loading />;
+  if (d.shifts.length === 0)
+    return (
+      <Empty title="Tháng này chưa có bảng ca">
+        Vào bước 1 "Nhập dữ liệu tháng", mục Phân bổ theo ca, chọn "Chép ca & sơ đồ từ tháng…" để lấy bảng ca và sơ đồ cây của tháng khác.
+      </Empty>
+    );
   const tree = d.tree;
 
   // nodes come back in sheet order: manager, then each team's leader followed by its members

@@ -5,7 +5,7 @@ import { api, TEAM_LABEL, type MonthlyParams, type WorkbookPreview } from "../ap
 import { useApp } from "../app-context";
 import { ColumnMap } from "../components/ColumnMap";
 import { ShiftTable } from "../components/ShiftTable";
-import { Badge, Button, Fact, Field, Input, PageHeader, Panel, Warnings } from "../components/ui";
+import { Badge, Button, Fact, Field, Input, PageHeader, Panel, Select, Warnings } from "../components/ui";
 import { money, monthLabel, num } from "../format";
 import { usePeriodDraft } from "../usePeriodDraft";
 
@@ -16,7 +16,13 @@ export default function Monthly({ go }: { go: (p: PageId) => void }) {
   const d = usePeriodDraft();
   const [wb, setWb] = useState<{ path: string; p: WorkbookPreview } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [nm, setNm] = useState<{ month: string; vong_tua: string; tbb: string; qua: string }>({ month: "", vong_tua: "", tbb: "", qua: "" });
+  // Prefilled from the selected month: the usual case is "same parameters, next month".
+  const [nm, setNm] = useState(() => {
+    const p = app.period;
+    return { month: "", vong_tua: p ? String(p.vong_tua) : "", tbb: p ? String(p.tbb) : "", qua: p ? String(p.qua) : "" };
+  });
+  const others = app.periods.filter((p) => p.id !== app.period?.id);
+  const [copyFrom, setCopyFrom] = useState<number | "">("");
 
   async function pickWorkbook() {
     const path = await open({ multiple: false, filters: EXCEL_FILTER });
@@ -71,8 +77,29 @@ export default function Monthly({ go }: { go: (p: PageId) => void }) {
     try {
       const params: MonthlyParams = { month: `${nm.month}-01`, vong_tua: Number(nm.vong_tua), tbb: Number(nm.tbb), qua: Number(nm.qua) };
       const id = await api.createPeriod(app.store.id, params);
-      app.toast(`Đã tạo ${monthLabel(params.month)}. Bảng ca và sơ đồ cây được chép từ tháng trước.`);
+      app.toast(`Đã tạo ${monthLabel(params.month)}. Bảng ca và sơ đồ cây được chép từ tháng gần nhất.`);
       await app.reload({ periodId: id });
+    } catch (e) {
+      app.fail(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function copySetup() {
+    const from = app.periods.find((p) => p.id === copyFrom);
+    if (!from || !app.period) return;
+    const ok = await app.confirm({
+      title: `Chép bảng ca và sơ đồ cây từ ${monthLabel(from.month)}?`,
+      body: <p>Bảng ca và sơ đồ cây hiện tại của {monthLabel(app.period.month)} sẽ bị thay bằng của {monthLabel(from.month)}. Target tháng và target ngày giữ nguyên.</p>,
+      ok: "Chép",
+    });
+    if (!ok) return;
+    setBusy("copy");
+    try {
+      await api.copyPeriodSetup(from.id, app.period.id);
+      app.toast(`Đã chép bảng ca và sơ đồ cây từ ${monthLabel(from.month)}.`);
+      await app.reload({ periodId: app.period.id });
     } catch (e) {
       app.fail(e);
     } finally {
@@ -116,7 +143,7 @@ export default function Monthly({ go }: { go: (p: PageId) => void }) {
           )}
         </Panel>
 
-        <Panel title="Hoặc tạo tháng mới (chép ca và sơ đồ từ tháng trước)">
+        <Panel title="Hoặc tạo tháng mới (chép ca và sơ đồ từ tháng gần nhất)">
           <form
             className="grid grid-cols-2 gap-3 p-4"
             onSubmit={(e) => {
@@ -176,7 +203,35 @@ export default function Monthly({ go }: { go: (p: PageId) => void }) {
               <Fact label="Tổng bill tháng" value={d.preview ? num(d.preview.targets.bills, 2) : "–"} />
             </div>
           </Panel>
-          <Panel className="mb-4" title="Phân bổ theo ca" actions={<Button variant="ghost" onClick={() => go("shifts")}>Mở sơ đồ cây</Button>}>
+          <Panel
+            className="mb-4"
+            title="Phân bổ theo ca"
+            actions={
+              <>
+                {others.length > 0 && (
+                  <>
+                    <Select className="w-auto" value={copyFrom} onChange={(e) => setCopyFrom(e.target.value ? Number(e.target.value) : "")}>
+                      <option value="">Chép ca & sơ đồ từ tháng…</option>
+                      {others.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {monthLabel(p.month)}
+                        </option>
+                      ))}
+                    </Select>
+                    <Button onClick={copySetup} busy={busy === "copy"} disabled={copyFrom === ""}>
+                      Chép
+                    </Button>
+                  </>
+                )}
+                <Button variant="ghost" onClick={() => go("shifts")}>Mở sơ đồ cây</Button>
+              </>
+            }
+          >
+            {d.shifts.length === 0 && (
+              <p className="border-b border-line bg-amber-50 px-4 py-2 text-amber-800">
+                Tháng này chưa có bảng ca. Chọn một tháng ở ô "Chép ca & sơ đồ từ tháng…" phía trên rồi bấm Chép.
+              </p>
+            )}
             <ShiftTable shifts={d.shifts} onChange={d.setShifts} preview={d.preview} />
             <Warnings items={d.dirty ? (d.preview?.warnings ?? []) : app.view.warnings} />
           </Panel>

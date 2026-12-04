@@ -25,7 +25,9 @@ Thanh bên trái đánh số theo thứ tự làm việc. Chọn **Cửa hàng**
 3. Kiểm tra bảng **Ghép cột Taget ngay** (xem mục 3).
 4. Bấm **Lưu vào ứng dụng**. File gốc không bị sửa.
 
-Không có file? Dùng **Hoặc tạo tháng mới**: nhập tháng, vòng tua, doanh thu TB/bill, quà. Bảng ca và sơ đồ cây được chép từ tháng trước.
+Không có file? Dùng **Hoặc tạo tháng mới**: nhập tháng, vòng tua, doanh thu TB/bill, quà (sẵn số của tháng đang chọn). Bảng ca và sơ đồ cây được chép từ tháng gần nhất: tháng trước nếu có, không thì tháng sau (ví dụ đã nhập tháng 12 rồi tạo tháng 11 thì lấy của tháng 12).
+
+Tháng nào đã tạo mà bảng ca trống (Ca & sơ đồ cây báo "Ca … không có trong bảng ca", tổng 0%): ở mục **Phân bổ theo ca**, chọn tháng ở ô **Chép ca & sơ đồ từ tháng…** rồi bấm **Chép**. Target tháng và target ngày giữ nguyên.
 
 Phần **Target tháng** và **Phân bổ theo ca** bên dưới cho sửa vòng tua, doanh thu TB/bill, quà, số người và % mỗi ca. Target doanh thu và tổng bill tính lại ngay. Bấm **Lưu cấu hình** để áp dụng.
 

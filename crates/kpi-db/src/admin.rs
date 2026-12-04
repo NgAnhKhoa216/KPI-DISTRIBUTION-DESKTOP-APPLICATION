@@ -308,3 +308,19 @@ pub async fn import_month(
         daily,
     })
 }
+
+/// Copies the shift table and the tree of `from` into `to` (replacing what `to` had).
+pub async fn copy_setup(pool: &PgPool, from: i64, to: i64) -> Result<()> {
+    let inp = crate::load_inputs(pool, from).await?;
+    crate::set_shift_configs(pool, to, &inp.shifts).await?;
+    crate::set_tree(pool, to, &inp.tree).await
+}
+
+/// The store's period closest to `month` to copy a setup from: the latest earlier month, else
+/// the earliest later one (a month created before an imported one, e.g. 11/2026 after 12/2026).
+pub async fn nearest_period(pool: &PgPool, store_id: i64, month: NaiveDate) -> Result<Option<i64>> {
+    let periods = list_periods(pool, store_id).await?;
+    let before = periods.iter().filter(|p| p.month < month).max_by_key(|p| p.month);
+    let after = periods.iter().filter(|p| p.month > month).min_by_key(|p| p.month);
+    Ok(before.or(after).map(|p| p.id))
+}
