@@ -23,7 +23,7 @@ export default function Shifts() {
     if (app.store) api.listEmployees(app.store.id).then((e) => setEmps(e.filter((x) => x.active))).catch(app.fail);
   }, [app.store, app.fail]);
 
-  if (!app.view) return app.loadingView ? <Loading /> : <Empty title="Chưa có kỳ KPI">Tạo tháng ở Cấu hình tháng trước.</Empty>;
+  if (!app.view) return app.loadingView ? <Loading /> : <Empty title="Chưa có kỳ KPI">Tạo tháng ở bước 1 "Nhập dữ liệu tháng" trước.</Empty>;
   if (!d.tree || !d.params) return <Loading />;
   const tree = d.tree;
 
@@ -67,7 +67,7 @@ export default function Shifts() {
     <>
       <PageHeader
         title="Ca & sơ đồ cây"
-        description="Xếp nhân viên vào ca. %dt và %bill được tính lại ngay bằng engine khi bạn thay đổi; bấm Lưu để áp dụng cho tháng này."
+        description="Xếp nhân viên vào ca. %dt và %bill được tính lại ngay khi bạn thay đổi; bấm Lưu để áp dụng cho tháng này."
         actions={
           <>
             {d.dirty && <Badge tone="warn">Chưa lưu</Badge>}

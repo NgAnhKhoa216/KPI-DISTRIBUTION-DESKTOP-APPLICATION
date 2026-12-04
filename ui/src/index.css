@@ -23,7 +23,7 @@ body,
   height: 100%;
 }
 body {
-  @apply bg-paper text-[13px] text-ink antialiased;
+  @apply bg-paper text-[14px] text-ink antialiased;
   user-select: none;
 }
 input,

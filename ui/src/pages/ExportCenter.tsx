@@ -30,7 +30,7 @@ export default function ExportCenter() {
   }, [app.store, app.fail]);
 
   if (!v) return app.loadingView ? <Loading /> : <Empty title="Chưa có kỳ KPI" />;
-  if (!chosen) return <Empty title="Chưa có KPI để xuất">Tạo KPI ở màn hình Tạo KPI ngày.</Empty>;
+  if (!chosen) return <Empty title="Chưa có KPI để xuất">Tạo KPI ở bước 3 "Tạo &amp; duyệt KPI".</Empty>;
 
   async function run(kind: ExportKind, base: string) {
     const ym = v!.params.month.slice(0, 7);

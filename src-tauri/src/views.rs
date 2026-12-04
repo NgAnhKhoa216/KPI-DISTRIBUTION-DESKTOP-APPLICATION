@@ -198,8 +198,14 @@ pub struct DailyPreview {
 }
 
 pub fn daily_preview(month: NaiveDate, file: kpi_excel::DailyTargetsFile) -> DailyPreview {
-    let w = validate_daily_targets(month, &file.days);
-    let importable = !file.days.is_empty() && !w.iter().any(|w| !matches!(w, Warning::MissingDate { .. }));
+    // with a column still unknown every day would warn about it: show the column issue only
+    let columns_ok = file.columns.iter().all(|m| m.col.is_some());
+    let w = if columns_ok {
+        validate_daily_targets(month, &file.days)
+    } else {
+        vec![]
+    };
+    let importable = columns_ok && !file.days.is_empty() && !w.iter().any(|w| !matches!(w, Warning::MissingDate { .. }));
     DailyPreview {
         warnings: w.iter().map(ToString::to_string).collect(),
         file,
@@ -220,7 +226,7 @@ mod tests {
 
     fn wb() -> kpi_excel::WorkbookData {
         let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/kpi-excel/tests/data/Chia KPI.xlsx");
-        kpi_excel::read_workbook(&p).unwrap()
+        kpi_excel::read_workbook(&p, &Default::default()).unwrap()
     }
 
     #[test]

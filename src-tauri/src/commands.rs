@@ -119,7 +119,15 @@ pub async fn open(app: &AppHandle, st: &AppState, database_url: &str) -> Res<db:
 pub async fn save_settings(app: AppHandle, st: State<'_, AppState>, database_url: String) -> Res<()> {
     let database_url = database_url.trim().to_string();
     let p = open(&app, &st, &database_url).await?;
-    config::save(&config_dir(&app)?, &AppConfig { database_url }).map_err(s)?;
+    let dir = config_dir(&app)?;
+    config::save(
+        &dir,
+        &AppConfig {
+            database_url,
+            ..config::load(&dir)
+        },
+    )
+    .map_err(s)?;
     if let Some(old) = st.pool.write().await.replace(p) {
         old.close().await;
     }
@@ -278,13 +286,30 @@ pub async fn save_period_setup(
 
 // ---------- Excel import ----------
 
+fn columns(app: &AppHandle) -> Res<kpi_excel::ColumnAliases> {
+    Ok(config::load(&config_dir(app)?).daily_columns)
+}
+
+/// Remembers which column of the user's file holds `field` (None = back to automatic matching).
+#[tauri::command]
+pub fn set_daily_column(app: AppHandle, field: String, header: Option<String>) -> Res<()> {
+    let dir = config_dir(&app)?;
+    let mut c = config::load(&dir);
+    match header {
+        Some(h) => c.daily_columns.insert(field, h),
+        None => c.daily_columns.remove(&field),
+    };
+    config::save(&dir, &c).map_err(s)
+}
+
 fn path_str(p: &Path) -> String {
     p.display().to_string()
 }
 
 #[tauri::command]
-pub async fn preview_workbook(path: PathBuf) -> Res<WorkbookPreview> {
-    let data = tokio::task::spawn_blocking(move || kpi_excel::read_workbook(&path))
+pub async fn preview_workbook(app: AppHandle, path: PathBuf) -> Res<WorkbookPreview> {
+    let cols = columns(&app)?;
+    let data = tokio::task::spawn_blocking(move || kpi_excel::read_workbook(&path, &cols))
         .await
         .map_err(s)?
         .map_err(s)?;
@@ -295,10 +320,11 @@ pub async fn preview_workbook(path: PathBuf) -> Res<WorkbookPreview> {
 
 /// Saves the whole month from the workbook (the file itself is only read, never modified).
 #[tauri::command]
-pub async fn import_workbook(st: State<'_, AppState>, path: PathBuf) -> Res<db::MonthImport> {
+pub async fn import_workbook(app: AppHandle, st: State<'_, AppState>, path: PathBuf) -> Res<db::MonthImport> {
     let p = pool(&st).await?;
     let file = path_str(&path);
-    let d = tokio::task::spawn_blocking(move || kpi_excel::read_workbook(&path))
+    let cols = columns(&app)?;
+    let d = tokio::task::spawn_blocking(move || kpi_excel::read_workbook(&path, &cols))
         .await
         .map_err(s)?
         .map_err(s)?;
@@ -314,8 +340,9 @@ pub async fn import_workbook(st: State<'_, AppState>, path: PathBuf) -> Res<db::
 }
 
 #[tauri::command]
-pub async fn preview_daily_targets(path: PathBuf, month: NaiveDate) -> Res<DailyPreview> {
-    let f = tokio::task::spawn_blocking(move || kpi_excel::read_daily_targets(&path))
+pub async fn preview_daily_targets(app: AppHandle, path: PathBuf, month: NaiveDate) -> Res<DailyPreview> {
+    let cols = columns(&app)?;
+    let f = tokio::task::spawn_blocking(move || kpi_excel::read_daily_targets(&path, &cols))
         .await
         .map_err(s)?
         .map_err(s)?;
@@ -323,10 +350,11 @@ pub async fn preview_daily_targets(path: PathBuf, month: NaiveDate) -> Res<Daily
 }
 
 #[tauri::command]
-pub async fn import_daily_targets(st: State<'_, AppState>, period_id: i64, path: PathBuf) -> Res<db::ImportResult> {
+pub async fn import_daily_targets(app: AppHandle, st: State<'_, AppState>, period_id: i64, path: PathBuf) -> Res<db::ImportResult> {
     let p = pool(&st).await?;
     let file = path_str(&path);
-    let f = tokio::task::spawn_blocking(move || kpi_excel::read_daily_targets(&path))
+    let cols = columns(&app)?;
+    let f = tokio::task::spawn_blocking(move || kpi_excel::read_daily_targets(&path, &cols))
         .await
         .map_err(s)?
         .map_err(s)?;
