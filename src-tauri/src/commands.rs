@@ -19,7 +19,9 @@ pub struct AppState {
 
 type Res<T> = Result<T, String>;
 
+/// Every error shown to the user also goes to the log file.
 fn s<E: std::fmt::Display>(e: E) -> String {
+    log::error!("{e}");
     e.to_string()
 }
 
@@ -42,10 +44,11 @@ pub async fn connect(url: &str) -> Res<db::Pool> {
         .acquire_timeout(std::time::Duration::from_secs(5))
         .connect(url)
         .await
-        .map_err(|e| format!("Không kết nối được PostgreSQL: {e}"))?;
+        .map_err(|e| s(format!("Không kết nối được PostgreSQL: {e}")))?;
     db::migrate(&pool)
         .await
-        .map_err(|e| format!("Lỗi cập nhật cấu trúc CSDL (migration): {e}"))?;
+        .map_err(|e| s(format!("Lỗi cập nhật cấu trúc CSDL (migration): {e}")))?;
+    log::info!("connected to PostgreSQL, migrations up to date");
     Ok(pool)
 }
 
@@ -56,6 +59,7 @@ pub struct Settings {
     pub database_url: String,
     pub connected: bool,
     pub config_path: String,
+    pub log_dir: String,
 }
 
 #[tauri::command]
@@ -65,6 +69,7 @@ pub async fn get_settings(app: AppHandle, st: State<'_, AppState>) -> Res<Settin
         database_url: config::load(&dir).database_url,
         connected: st.pool.read().await.is_some(),
         config_path: config::path(&dir).display().to_string(),
+        log_dir: app.path().app_log_dir().map_err(s)?.display().to_string(),
     })
 }
 
@@ -360,4 +365,24 @@ pub async fn export_excel(
     .map_err(s)?
     .map_err(s)?;
     Ok(n)
+}
+
+// ---------- backup / restore ----------
+
+/// Writes the whole database to one JSON file.
+#[tauri::command]
+pub async fn backup_db(st: State<'_, AppState>, path: PathBuf) -> Res<()> {
+    let content = db::backup(&pool(&st).await?).await.map_err(s)?;
+    std::fs::write(&path, content).map_err(|e| s(format!("Không ghi được file sao lưu: {e}")))?;
+    log::info!("backup written to {}", path.display());
+    Ok(())
+}
+
+/// Replaces ALL data with a backup file (one transaction; the UI asks for confirmation first).
+#[tauri::command]
+pub async fn restore_db(st: State<'_, AppState>, path: PathBuf) -> Res<()> {
+    let content = std::fs::read_to_string(&path).map_err(|e| s(format!("Không đọc được file sao lưu: {e}")))?;
+    db::restore(&pool(&st).await?, &content).await.map_err(s)?;
+    log::warn!("database restored from {}", path.display());
+    Ok(())
 }

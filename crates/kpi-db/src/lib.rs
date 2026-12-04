@@ -13,6 +13,8 @@ pub use sqlx::PgPool as Pool;
 
 mod admin;
 pub use admin::*;
+mod backup;
+pub use backup::*;
 
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 pub const ENGINE_VERSION: &str = concat!("kpi-engine ", env!("CARGO_PKG_VERSION"));
@@ -31,6 +33,8 @@ pub enum Error {
     NotPreview(i64),
     #[error("chưa có target ngày hợp lệ cho kỳ này")]
     NoDailyTargets,
+    #[error("không khôi phục được: {0}")]
+    Backup(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

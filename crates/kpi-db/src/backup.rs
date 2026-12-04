@@ -1,0 +1,111 @@
+//! Backup / restore of the whole database as one JSON file, without pg_dump on the user's PC.
+//!
+//! The JSON is built and parsed by PostgreSQL itself (`json_agg` / `json_populate_recordset`), so
+//! double precision values round-trip exactly. A backup restores only into the same schema version.
+
+use crate::{Error, Result};
+use sqlx::PgPool;
+
+pub const BACKUP_FORMAT: &str = "chia-kpi-backup";
+
+/// Every table, parents before children (insert order). A test checks it against the live schema.
+pub const TABLES: &[&str] = &[
+    "users",
+    "stores",
+    "employee_roles",
+    "employees",
+    "shifts",
+    "monthly_kpi_periods",
+    "monthly_store_targets",
+    "period_shift_configs",
+    "employee_shift_assignments",
+    "import_history",
+    "daily_store_targets",
+    "calculation_history",
+    "employee_allocation_percentages",
+    "daily_employee_kpis",
+    "audit_logs",
+];
+
+async fn schema_version(pool: &PgPool) -> Result<i64> {
+    Ok(
+        sqlx::query_scalar("select coalesce(max(version), 0) from _sqlx_migrations where success")
+            .fetch_one(pool)
+            .await?,
+    )
+}
+
+/// Returns the backup file content (JSON text).
+pub async fn backup(pool: &PgPool) -> Result<String> {
+    let tables = TABLES
+        .iter()
+        .map(|t| format!("'{t}', (select coalesce(json_agg(x), '[]'::json) from {t} x)"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let sql = format!(
+        "select json_build_object('format', $1::text, 'schema_version', $2::bigint, \
+         'created_at', now(), 'tables', json_build_object({tables}))::text"
+    );
+    // one snapshot for all tables
+    let mut tx = pool.begin().await?;
+    sqlx::query("set transaction isolation level repeatable read read only")
+        .execute(&mut *tx)
+        .await?;
+    let out: String = sqlx::query_scalar(&sql)
+        .bind(BACKUP_FORMAT)
+        .bind(schema_version(pool).await?)
+        .fetch_one(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(out)
+}
+
+/// Replaces ALL data with the backup, in one transaction (nothing changes if it fails).
+pub async fn restore(pool: &PgPool, content: &str) -> Result<()> {
+    let (format, version): (Option<String>, Option<i64>) =
+        sqlx::query_as("select $1::json->>'format', ($1::json->>'schema_version')::bigint")
+            .bind(content)
+            .fetch_one(pool)
+            .await
+            .map_err(|_| Error::Backup("file không phải JSON hợp lệ".into()))?;
+    if format.as_deref() != Some(BACKUP_FORMAT) {
+        return Err(Error::Backup("file không phải bản sao lưu Chia KPI".into()));
+    }
+    let current = schema_version(pool).await?;
+    if version != Some(current) {
+        return Err(Error::Backup(format!(
+            "bản sao lưu thuộc phiên bản cấu trúc {}, CSDL hiện tại là {current}",
+            version.unwrap_or(0)
+        )));
+    }
+    let mut tx = pool.begin().await?;
+    sqlx::query(&format!("truncate {} restart identity", TABLES.join(", ")))
+        .execute(&mut *tx)
+        .await?;
+    for t in TABLES {
+        sqlx::query(&format!(
+            "insert into {t} overriding system value \
+             select * from json_populate_recordset(null::{t}, $1::json->'tables'->'{t}')"
+        ))
+        .bind(content)
+        .execute(&mut *tx)
+        .await?;
+        // identity continues after the restored ids
+        let has_id: bool = sqlx::query_scalar(
+            "select exists (select 1 from information_schema.columns \
+             where table_schema = current_schema() and table_name = $1 and column_name = 'id')",
+        )
+        .bind(t)
+        .fetch_one(&mut *tx)
+        .await?;
+        if has_id {
+            sqlx::query(&format!(
+                "select setval(pg_get_serial_sequence('{t}', 'id'), coalesce(max(id), 0) + 1, false) from {t}"
+            ))
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(())
+}

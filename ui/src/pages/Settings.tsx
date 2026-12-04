@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { open, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { api, type Settings } from "../api";
 import { useApp } from "../app-context";
 import { Button, Field, Input, PageHeader, Panel } from "../components/ui";
@@ -34,6 +35,50 @@ export default function SettingsPage() {
     }
   }
 
+  const BACKUP_FILTER = [{ name: "Sao lưu Chia KPI", extensions: ["json"] }];
+
+  async function backup() {
+    const today = new Date().toISOString().slice(0, 10);
+    const path = await saveDialog({ defaultPath: `chia-kpi-backup-${today}.json`, filters: BACKUP_FILTER });
+    if (!path) return;
+    setBusy(true);
+    try {
+      await api.backupDb(path);
+      app.toast(`Đã sao lưu toàn bộ dữ liệu vào ${path}`);
+    } catch (e) {
+      app.fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restore() {
+    const path = await open({ multiple: false, filters: BACKUP_FILTER });
+    if (!path) return;
+    const ok = await app.confirm({
+      title: "Khôi phục từ bản sao lưu?",
+      body: (
+        <p>
+          Toàn bộ dữ liệu hiện tại (cửa hàng, nhân viên, các tháng, KPI đã duyệt) sẽ bị thay bằng nội dung file {path}. Nên sao lưu dữ liệu
+          hiện tại trước. Nếu file không hợp lệ, dữ liệu hiện tại được giữ nguyên.
+        </p>
+      ),
+      ok: "Khôi phục",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    try {
+      await api.restoreDb(path);
+      app.toast("Đã khôi phục dữ liệu.");
+      await app.reload();
+    } catch (e) {
+      app.fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <PageHeader title="Cài đặt" description="Kết nối PostgreSQL. Cấu trúc dữ liệu được cập nhật tự động mỗi lần kết nối." />
@@ -49,6 +94,20 @@ export default function SettingsPage() {
             <span className={app.connected ? "text-ok" : "text-muted"}>{app.connected ? "Đang kết nối" : "Chưa kết nối"}</span>
           </div>
           {s && <p className="text-[12px] text-muted">File cấu hình: {s.config_path}</p>}
+        </div>
+      </Panel>
+      <Panel title="Sao lưu và khôi phục" className="mt-4 max-w-2xl">
+        <div className="flex flex-col gap-3 p-4">
+          <p className="text-muted">Sao lưu toàn bộ dữ liệu ra một file .json. Khôi phục thay toàn bộ dữ liệu hiện tại bằng file đó.</p>
+          <div className="flex items-center gap-3">
+            <Button onClick={backup} busy={busy} disabled={!app.connected}>
+              Sao lưu…
+            </Button>
+            <Button onClick={restore} busy={busy} disabled={!app.connected}>
+              Khôi phục…
+            </Button>
+          </div>
+          {s && <p className="text-[12px] text-muted">Nhật ký (log): {s.log_dir}</p>}
         </div>
       </Panel>
     </>

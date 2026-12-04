@@ -28,3 +28,9 @@ cargo test -p kpi-excel -p kpi-app      # import/export Excel, view của app
 ```
 
 Lần đầu mở: vào **Cài đặt**, nhập chuỗi kết nối PostgreSQL; migration chạy tự động. Sau đó **Cấu hình tháng → Import workbook**. Chi tiết: `docs/phase3/UI.md`.
+
+## Cài đặt và đóng gói Windows (Phase 4)
+
+Người dùng chỉ cần bộ cài `Chia KPI_<version>_x64-setup.exe` (hoặc `.msi`) và một PostgreSQL; không cần Node hay Rust. Bộ cài được GitHub Actions build tự động (`.github/workflows/build.yml`, artifact `chia-kpi-windows-installer`), kèm test cài đặt và mở cửa sổ thật trên Windows.
+
+Cài đặt, file cấu hình, log, sao lưu/khôi phục, migration và cách build: `docs/phase4/BUILD.md`.

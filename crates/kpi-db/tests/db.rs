@@ -276,3 +276,56 @@ async fn import_month_and_admin_lookups(pool: PgPool) {
         .unwrap()
         .is_none());
 }
+
+/// Backup then restore gives back exactly the same data (approved KPIs included), new rows get
+/// fresh ids afterwards, and files that are not a matching backup are refused without changes.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn backup_restore_round_trip(pool: PgPool) {
+    let period = seed(&pool).await;
+    let calc = generate(&pool, period, None).await.unwrap();
+    approve(&pool, calc.id, None, false).await.unwrap();
+    let before = load_kpis(&pool, calc.id).await.unwrap();
+
+    let file = backup(&pool).await.unwrap();
+    let tables = |f: &str| serde_json::from_str::<serde_json::Value>(f).unwrap()["tables"].clone();
+
+    // changes after the backup are rolled back by restore
+    create_store(&pool, "99", "Cửa hàng tạm").await.unwrap();
+    restore(&pool, &file).await.unwrap();
+    assert_eq!(tables(&backup(&pool).await.unwrap()), tables(&file));
+    assert_eq!(
+        load_kpis(&pool, calc.id).await.unwrap(),
+        before,
+        "approved KPIs restored bit for bit"
+    );
+    let manager = before
+        .iter()
+        .find(|r| r.employee_role_name == "QUẢN LÝ" && r.target_date.to_string() == "2026-11-01")
+        .unwrap();
+    assert_eq!(manager.kpi.get(Metric::BillCount), 55.0, "QUẢN LÝ = 100% store target");
+
+    let max_store: i64 = sqlx::query_scalar("select max(id) from stores").fetch_one(&pool).await.unwrap();
+    assert!(create_store(&pool, "98", "Mới").await.unwrap() > max_store);
+
+    for bad in ["not json", r#"{"format":"x"}"#] {
+        assert!(restore(&pool, bad).await.is_err());
+    }
+    let old = file.replacen("\"schema_version\" : ", "\"schema_version\" : 1", 1);
+    assert!(restore(&pool, &old).await.unwrap_err().to_string().contains("phiên bản"));
+}
+
+/// The backup table list covers every table of the schema.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn backup_covers_all_tables(pool: PgPool) {
+    let mut live: Vec<String> = sqlx::query_scalar(
+        "select table_name::text from information_schema.tables \
+         where table_schema = current_schema() and table_type = 'BASE TABLE' and table_name <> '_sqlx_migrations'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    live.sort();
+    let mut ours: Vec<String> = TABLES.iter().map(|t| t.to_string()).collect();
+    ours.sort();
+    assert_eq!(live, ours);
+}
