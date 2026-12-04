@@ -366,3 +366,41 @@ async fn new_month_copies_setup_from_nearest(pool: PgPool) {
     let dec_month = chrono::NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
     assert_eq!(nearest_period(&pool, store, dec_month).await.unwrap(), Some(nov));
 }
+
+/// Số phòng, a team added in the app (custom name, any bill rule) and a new shift code survive a save.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn rooms_custom_teams_and_shifts_round_trip(pool: PgPool) {
+    let nov = seed(&pool).await;
+    let mut inp = load_inputs(&pool, nov).await.unwrap();
+    assert_eq!(inp.params.rooms, 24.0);
+    let params = MonthlyParams {
+        rooms: 20.0,
+        ..inp.params.clone()
+    };
+    update_period_params(&pool, nov, &params).await.unwrap();
+    inp.shifts.push(ShiftConfig {
+        code: "10-20".into(),
+        headcount: 0.0,
+        pct: 0.0,
+        tbb: Some(900_000.0),
+    });
+    set_shift_configs(&pool, nov, &inp.shifts).await.unwrap();
+    inp.tree.teams.push(Team {
+        kind: TeamKind::Evening,
+        name: "Ca chiều".into(),
+        leader: None,
+        members: vec![Slot {
+            shift: "10-20".into(),
+            employee: None,
+        }],
+    });
+    set_tree(&pool, nov, &inp.tree).await.unwrap();
+
+    let got = load_inputs(&pool, nov).await.unwrap();
+    assert_eq!(got.params, params);
+    assert_eq!(compute_targets(&got.params).bills, params.vong_tua * 30.0 * 20.0);
+    assert_eq!(got.shifts, inp.shifts);
+    assert_eq!(got.tree, inp.tree);
+    let store = list_stores(&pool).await.unwrap();
+    assert_eq!(store[0].rooms, 20.0, "the store remembers its room count");
+}

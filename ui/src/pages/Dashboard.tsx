@@ -1,5 +1,5 @@
 import type { PageId } from "../App";
-import { TEAM_LABEL } from "../api";
+import { teamLabel } from "../api";
 import { useApp } from "../app-context";
 import { Badge, Button, Empty, Fact, Loading, PageHeader, Panel, STATUS, Warnings } from "../components/ui";
 import { dateTime, money, monthLabel, num, pct } from "../format";
@@ -23,7 +23,7 @@ export default function Dashboard({ go }: { go: (p: PageId) => void }) {
   const latest = view.calculations[0];
   const approved = view.calculations.find((c) => c.status === "APPROVED");
   const teams = view.tree.teams.map((t, i) => ({
-    label: TEAM_LABEL[t.kind],
+    label: teamLabel(t),
     people: (t.leader ? 1 : 0) + t.members.filter((m) => m.employee).length,
     dt: a.nodes.find((n) => n.position === "Leader" && n.team === i)?.dt_pct,
   }));

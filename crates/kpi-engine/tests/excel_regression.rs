@@ -248,11 +248,16 @@ fn month_lengths() {
             vong_tua: 2.0,
             tbb: 1000.0,
             qua: 5.0,
+            rooms: 24.0,
         };
         assert_eq!(days_in_month(p.month), days);
         let t = compute_targets(&p);
         assert_eq!(t.bills, 2.0 * days as f64 * 24.0);
         assert_eq!(t.revenue, days as f64 * 2.0 * 1000.0 * 24.0 + 5.0);
+        // tổng bill = vòng tua × số phòng × số ngày
+        let t = compute_targets(&MonthlyParams { rooms: 18.0, ..p.clone() });
+        assert_eq!(t.bills, 2.0 * 18.0 * days as f64);
+        assert_eq!(t.revenue, t.bills * 1000.0 + 5.0);
     }
     let mut feb = daily_targets();
     feb.truncate(28);

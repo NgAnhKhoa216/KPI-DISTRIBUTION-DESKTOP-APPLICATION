@@ -2,16 +2,16 @@
 // No calculations here: every number shown in the UI comes back from the Rust engine.
 import { invoke } from "@tauri-apps/api/core";
 
-export type Store = { id: number; code: string; name: string };
+export type Store = { id: number; code: string; name: string; rooms: number };
 export type Role = { id: number; name: string };
 export type EmployeeRow = { id: number; code: string; name: string; sale: string; role: string; active: boolean };
 export type EmployeeInput = { code: string; name: string; sale: string; role: string };
 
-export type MonthlyParams = { month: string; vong_tua: number; tbb: number; qua: number };
+export type MonthlyParams = { month: string; vong_tua: number; tbb: number; qua: number; rooms: number };
 export type ShiftConfig = { code: string; headcount: number; pct: number; tbb: number | null };
 export type TeamKind = "Morning" | "Evening" | "Night";
 export type Slot = { shift: string; employee: string | null };
-export type Team = { kind: TeamKind; leader: string | null; members: Slot[] };
+export type Team = { kind: TeamKind; name: string; leader: string | null; members: Slot[] };
 export type Tree = { manager: string | null; teams: Team[] };
 
 export type PeriodRow = MonthlyParams & {
@@ -173,6 +173,7 @@ export const METRICS: { key: keyof KpiValues; label: string; group: "bill" | "po
 ];
 
 export const TEAM_LABEL: Record<TeamKind, string> = { Morning: "Ca sáng", Evening: "Ca tối", Night: "Ca khuya" };
+export const teamLabel = (t: Team) => t.name.trim() || TEAM_LABEL[t.kind];
 export const MANAGER_ROLE = "QUẢN LÝ";
 
 /** Display only: the backend decides who is a manager; this mirrors it for row styling. */

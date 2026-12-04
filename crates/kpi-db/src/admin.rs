@@ -12,6 +12,8 @@ pub struct StoreRow {
     pub id: i64,
     pub code: String,
     pub name: String,
+    /// Số phòng of the last month saved (24 until set).
+    pub rooms: f64,
 }
 
 #[derive(Debug, Clone, Serialize, FromRow)]
@@ -38,6 +40,7 @@ pub struct PeriodRow {
     pub vong_tua: f64,
     pub tbb: f64,
     pub qua: f64,
+    pub rooms: f64,
     pub revenue_target: f64,
     pub monthly_bills: f64,
 }
@@ -65,9 +68,11 @@ pub struct CalculationRow {
 }
 
 pub async fn list_stores(pool: &PgPool) -> Result<Vec<StoreRow>> {
-    Ok(sqlx::query_as("select id, code, name from stores where active order by name")
-        .fetch_all(pool)
-        .await?)
+    Ok(
+        sqlx::query_as("select id, code, name, coalesce(rooms, 24) as rooms from stores where active order by name")
+            .fetch_all(pool)
+            .await?,
+    )
 }
 
 /// Store by code; created when missing (workbook import).
@@ -166,7 +171,7 @@ pub async fn upsert_employee(pool: &PgPool, store_id: i64, emp: &Employee) -> Re
 
 pub async fn list_periods(pool: &PgPool, store_id: i64) -> Result<Vec<PeriodRow>> {
     Ok(sqlx::query_as(
-        "select p.id, p.store_id, p.month, t.vong_tua, t.tbb, t.qua, t.revenue_target, t.monthly_bills
+        "select p.id, p.store_id, p.month, t.vong_tua, t.tbb, t.qua, coalesce(t.rooms, 24) as rooms, t.revenue_target, t.monthly_bills
          from monthly_kpi_periods p join monthly_store_targets t on t.period_id = p.id
          where p.store_id = $1 order by p.month desc",
     )
@@ -190,7 +195,7 @@ pub async fn update_period_params(pool: &PgPool, period_id: i64, p: &MonthlyPara
     let t = compute_targets(p);
     let mut tx = pool.begin().await?;
     sqlx::query(
-        "update monthly_store_targets set vong_tua = $2, tbb = $3, qua = $4, revenue_target = $5, monthly_bills = $6, updated_at = now()
+        "update monthly_store_targets set vong_tua = $2, tbb = $3, qua = $4, revenue_target = $5, monthly_bills = $6, rooms = $7, updated_at = now()
          where period_id = $1",
     )
     .bind(period_id)
@@ -199,8 +204,10 @@ pub async fn update_period_params(pool: &PgPool, period_id: i64, p: &MonthlyPara
     .bind(p.qua)
     .bind(t.revenue)
     .bind(t.bills)
+    .bind(p.rooms)
     .execute(&mut *tx)
     .await?;
+    crate::remember_rooms(&mut tx, period_id, p.rooms).await?;
     audit(&mut tx, None, "UPDATE_MONTHLY_TARGET", "monthly_kpi_periods", period_id, json!(p)).await?;
     tx.commit().await?;
     Ok(())

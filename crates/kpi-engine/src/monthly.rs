@@ -20,12 +20,13 @@ pub fn days_in_month(d: NaiveDate) -> u32 {
     NaiveDate::from_ymd_opt(y, m, 1).unwrap().pred_opt().unwrap().day()
 }
 
-/// B1 `=DAY(EOMONTH(D1,0))*B2*B3*24+B4`, C2 `=B2*DAY(EOMONTH(D1,0))*24`.
+/// B1 `=DAY(EOMONTH(D1,0))*B2*B3*24+B4`, C2 `=B2*DAY(EOMONTH(D1,0))*24`, where 24 is the room count:
+/// tổng bill = vòng tua × số ngày × số phòng, target = tổng bill × Tbb + quà.
 /// Operand order follows the sheet so the floats match Excel exactly.
 pub fn compute_targets(p: &MonthlyParams) -> MonthlyTargets {
     let days = days_in_month(p.month) as f64;
     MonthlyTargets {
-        revenue: days * p.vong_tua * p.tbb * 24.0 + p.qua,
-        bills: p.vong_tua * days * 24.0,
+        revenue: days * p.vong_tua * p.tbb * p.rooms + p.qua,
+        bills: p.vong_tua * days * p.rooms,
     }
 }

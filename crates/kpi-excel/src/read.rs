@@ -343,16 +343,35 @@ pub fn read_workbook(path: &Path, aliases: &ColumnAliases) -> Result<WorkbookDat
     })
 }
 
+/// "Trưởng ca sáng" -> "Ca sáng".
+fn team_name(label: &str) -> String {
+    let rest = label
+        .trim()
+        .trim_end_matches(':')
+        .split_once(char::is_whitespace)
+        .map_or("", |(_, r)| r.trim());
+    let mut c = rest.chars();
+    c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
+}
+
 fn num_at(r: &Range<Data>, row: u32, col: u32, what: &str) -> Result<f64> {
     number(cell(r, row, col)).ok_or_else(|| Error::Layout(format!("So do: ô {what} không phải số")))
 }
 
 fn parse_so_do(r: &Range<Data>, formulas: &Range<String>) -> Result<(MonthlyParams, Vec<ShiftConfig>, Tree)> {
+    let month = date(cell(r, 0, 3)).ok_or_else(|| Error::Layout("So do: ô D1 (tháng) không phải ngày".into()))?;
+    let vong_tua = num_at(r, 1, 1, "B2 (vòng tua)")?;
+    // C2 = vòng tua × ngày × số phòng: the room count is read back from C2's cached value.
+    let rooms = number(cell(r, 1, 2))
+        .map(|c2| (c2 / (vong_tua * days_in_month(month) as f64)).round())
+        .filter(|n| n.is_finite() && *n > 0.0)
+        .unwrap_or(DEFAULT_ROOMS);
     let params = MonthlyParams {
-        month: date(cell(r, 0, 3)).ok_or_else(|| Error::Layout("So do: ô D1 (tháng) không phải ngày".into()))?,
-        vong_tua: num_at(r, 1, 1, "B2 (vòng tua)")?,
+        month,
+        vong_tua,
         tbb: num_at(r, 2, 1, "B3 (Tbb)")?,
         qua: num_at(r, 3, 1, "B4 (quà)")?,
+        rooms,
     };
 
     let head = find_row(r, 0, "Ca làm việc").ok_or_else(|| Error::Layout("So do: không tìm thấy bảng ca 'Ca làm việc'".into()))?;
@@ -389,17 +408,17 @@ fn parse_so_do(r: &Range<Data>, formulas: &Range<String>) -> Result<(MonthlyPara
             break;
         }
         if ns.starts_with("truong ca") {
+            // Only "sáng" teams compute bills from the shift TBB; any other team shares the rest.
             let kind = if ns.contains("sang") {
                 TeamKind::Morning
-            } else if ns.contains("toi") {
-                TeamKind::Evening
             } else if ns.contains("khuya") {
                 TeamKind::Night
             } else {
-                return Err(Error::Layout(format!("So do: không rõ loại ca '{slot}' (dòng {})", row + 1)));
+                TeamKind::Evening
             };
             tree.teams.push(Team {
                 kind,
+                name: team_name(&slot),
                 leader: name(row),
                 members: vec![],
             });

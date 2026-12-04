@@ -44,12 +44,16 @@ pub struct AllocationView {
     pub warnings: Vec<String>,
 }
 
-pub fn team_name(k: TeamKind) -> &'static str {
-    match k {
+pub fn team_name(t: &Team) -> String {
+    if !t.name.trim().is_empty() {
+        return t.name.trim().to_string();
+    }
+    match t.kind {
         TeamKind::Morning => "Ca sáng",
         TeamKind::Evening => "Ca tối",
         TeamKind::Night => "Ca khuya",
     }
+    .into()
 }
 
 /// Runs the `So do` part of the engine (no DB): used for saved periods and for unsaved previews.
@@ -88,7 +92,7 @@ pub fn allocation_view(params: &MonthlyParams, shifts: &[ShiftConfig], tree: &Tr
             placements.insert(
                 l.to_lowercase(),
                 Placement {
-                    team: team_name(t.kind).into(),
+                    team: team_name(t),
                     shift: None,
                     leader: true,
                 },
@@ -99,7 +103,7 @@ pub fn allocation_view(params: &MonthlyParams, shifts: &[ShiftConfig], tree: &Tr
                 placements.insert(
                     e.to_lowercase(),
                     Placement {
-                        team: team_name(t.kind).into(),
+                        team: team_name(t),
                         shift: Some(s.shift.clone()),
                         leader: false,
                     },
