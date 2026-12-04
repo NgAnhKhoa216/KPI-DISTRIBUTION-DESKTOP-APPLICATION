@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+/* Palette: cool paper, navy chrome, Fluent-like blue for actions, gold reserved for QUẢN LÝ = 100%. */
+@theme {
+  --color-ink: #12324f;
+  --color-ink-soft: #2b4d6d;
+  --color-paper: #f4f6f9;
+  --color-line: #d9e0e7;
+  --color-muted: #5b6b7b;
+  --color-act: #0f6cbd;
+  --color-act-dark: #0b5394;
+  --color-gold: #c99a2e;
+  --color-gold-bg: #fbf4e2;
+  --color-ok: #2e7d4f;
+  --color-warn: #a86a12;
+  --color-bad: #c2352b;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  @apply bg-paper text-[13px] text-ink antialiased;
+  user-select: none;
+}
+input,
+textarea,
+td {
+  user-select: text;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+:focus-visible {
+  outline: 2px solid var(--color-act);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

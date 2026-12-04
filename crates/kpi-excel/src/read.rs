@@ -1,0 +1,341 @@
+//! Reads `Chia KPI.xlsx` (and `.xls`/`.ods`, via calamine) into engine inputs.
+//!
+//! Layout follows `docs/phase1/FORMULA_SPEC.md`; rows are located by their labels, not fixed
+//! row numbers, so the number of shifts, tree slots, employees and days stays dynamic (D6).
+
+use crate::{norm, Error, Result};
+use calamine::{open_workbook_auto, Data, DataType, Range, Reader, Sheets};
+use chrono::NaiveDate;
+use kpi_engine::*;
+use serde::Serialize;
+use std::io::{Read, Seek};
+use std::path::Path;
+
+pub const SHEET_SO_DO: &str = "So do";
+pub const SHEET_DAILY: &str = "Taget ngay";
+pub const SHEET_OUTPUT: &str = "KPI target nhân viên ngày";
+
+/// `Taget ngay` headers for columns C..W, in `DailyStoreTarget::fields()` order.
+pub const DAILY_HEADERS: [&str; 21] = [
+    "Doanh thu tổng",
+    "Doanh thu ngành hàng",
+    "Doanh thu COMBO",
+    "Điểm THỨC UỐNG",
+    "Điểm THỨC ĂN",
+    "Điểm COMBO",
+    "Điểm COMBO KHUYA",
+    "Điểm COMBO SÁNG",
+    "Điểm COMBO THƯỜNG",
+    "Sản lượng COMBO KHUYA",
+    "Sản lượng COMBO SÁNG",
+    "Sản lượng COMBO THƯỜNG",
+    "Sản lượng THỨC ĂN",
+    "Sản lượng THỨC UỐNG",
+    "Sản lượng QUÀ",
+    "Điểm QUÀ",
+    "Điểm NGÀNH HÀNG",
+    "Số bill",
+    "Điểm KEM",
+    "Điểm PIZZA",
+    "Điểm BẮP RANG BƠ",
+];
+
+/// Daily targets of one file. Empty or non-numeric cells become NaN and are listed in `issues`;
+/// the engine's validation then rejects the import (`Warning::InvalidNumber`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct DailyTargetsFile {
+    /// Column B "Chi nhánh" of the first row, if any.
+    pub store_name: Option<String>,
+    pub days: Vec<DailyStoreTarget>,
+    pub issues: Vec<String>,
+}
+
+/// Everything the app needs from the workbook to set up one month.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct WorkbookData {
+    pub store_code: Option<String>,
+    pub store_name: Option<String>,
+    pub params: MonthlyParams,
+    pub shifts: Vec<ShiftConfig>,
+    pub tree: Tree,
+    /// Distinct employees of `KPI target nhân viên ngày` (empty if that sheet is missing).
+    pub employees: Vec<Employee>,
+    pub daily: DailyTargetsFile,
+}
+
+fn open(path: &Path) -> Result<Sheets<std::io::BufReader<std::fs::File>>> {
+    open_workbook_auto(path).map_err(|e| Error::Open(e.to_string()))
+}
+
+fn sheet<RS: Read + Seek>(wb: &mut Sheets<RS>, name: &str) -> Result<Range<Data>> {
+    let want = norm(name);
+    let real = wb
+        .sheet_names()
+        .into_iter()
+        .find(|n| norm(n) == want)
+        .ok_or_else(|| Error::MissingSheet(name.into()))?;
+    wb.worksheet_range(&real).map_err(|e| Error::Open(e.to_string()))
+}
+
+fn cell(r: &Range<Data>, row: u32, col: u32) -> &Data {
+    r.get_value((row, col)).unwrap_or(&Data::Empty)
+}
+
+fn text(d: &Data) -> String {
+    match d {
+        // codes like '7' or '0150' may come back as numbers: never print "7.0"
+        Data::Float(f) if f.fract() == 0.0 => format!("{}", *f as i64),
+        Data::Empty => String::new(),
+        d => d.to_string().trim().to_string(),
+    }
+}
+
+fn number(d: &Data) -> Option<f64> {
+    match d {
+        Data::Int(i) => Some(*i as f64),
+        Data::Float(f) => Some(*f),
+        Data::String(s) => s.trim().replace(',', ".").parse().ok(),
+        _ => None,
+    }
+}
+
+fn date(d: &Data) -> Option<NaiveDate> {
+    if let Some(dt) = d.as_date() {
+        return Some(dt);
+    }
+    let s = d.get_string()?.trim();
+    ["%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"]
+        .iter()
+        .find_map(|f| NaiveDate::parse_from_str(s, f).ok())
+}
+
+fn find_row(r: &Range<Data>, col: u32, label: &str) -> Option<u32> {
+    let (start, end) = (r.start()?, r.end()?);
+    (start.0..=end.0).find(|&row| norm(&text(cell(r, row, col))) == norm(label))
+}
+
+/// "Ca 9h - 19h" / "PV (9h-19h)" → "9-19".
+pub fn shift_code(label: &str) -> Option<String> {
+    let nums: Vec<String> = label
+        .split(|c: char| !c.is_ascii_digit())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.trim_start_matches('0').to_string())
+        .map(|s| if s.is_empty() { "0".into() } else { s })
+        .collect();
+    (nums.len() == 2).then(|| format!("{}-{}", nums[0], nums[1]))
+}
+
+/// Reads only `Taget ngay` (or the first sheet if it is missing, for a stand-alone daily file).
+pub fn read_daily_targets(path: &Path) -> Result<DailyTargetsFile> {
+    let mut wb = open(path)?;
+    let r = match sheet(&mut wb, SHEET_DAILY) {
+        Ok(r) => r,
+        Err(Error::MissingSheet(_)) => {
+            let first = wb.sheet_names().first().cloned().ok_or(Error::MissingSheet(SHEET_DAILY.into()))?;
+            wb.worksheet_range(&first).map_err(|e| Error::Open(e.to_string()))?
+        }
+        Err(e) => return Err(e),
+    };
+    parse_daily(&r)
+}
+
+fn parse_daily(r: &Range<Data>) -> Result<DailyTargetsFile> {
+    let header = find_row(r, 0, "Ngày").ok_or_else(|| Error::Layout("không tìm thấy dòng tiêu đề 'Ngày' ở sheet Taget ngay".into()))?;
+    let end = r.end().map(|e| e.1).unwrap_or(0);
+    let headers: Vec<String> = (0..=end).map(|c| norm(&text(cell(r, header, c)))).collect();
+    let mut cols = [0u32; 21];
+    for (i, h) in DAILY_HEADERS.iter().enumerate() {
+        cols[i] = headers
+            .iter()
+            .position(|x| *x == norm(h))
+            .ok_or_else(|| Error::Layout(format!("thiếu cột '{h}' ở sheet Taget ngay")))? as u32;
+    }
+    let store_col = headers.iter().position(|x| *x == norm("Chi nhánh")).map(|c| c as u32);
+    let mut out = DailyTargetsFile {
+        store_name: None,
+        days: vec![],
+        issues: vec![],
+    };
+    let last = r.end().map(|e| e.0).unwrap_or(header);
+    for row in header + 1..=last {
+        let first = cell(r, row, 0);
+        if first.is_empty() {
+            continue;
+        }
+        let excel_row = row + 1;
+        let Some(d) = date(first) else {
+            out.issues.push(format!("Dòng {excel_row}: ngày không hợp lệ '{}'", text(first)));
+            continue;
+        };
+        if out.store_name.is_none() {
+            out.store_name = store_col.map(|c| text(cell(r, row, c))).filter(|s| !s.is_empty());
+        }
+        let mut v = [f64::NAN; 21];
+        for (i, &c) in cols.iter().enumerate() {
+            let raw = cell(r, row, c);
+            match number(raw) {
+                Some(x) => v[i] = x,
+                None if raw.is_empty() => out.issues.push(format!("Dòng {excel_row}: thiếu '{}'", DAILY_HEADERS[i])),
+                None => out
+                    .issues
+                    .push(format!("Dòng {excel_row}: '{}' không phải số: '{}'", DAILY_HEADERS[i], text(raw))),
+            }
+        }
+        out.days.push(DailyStoreTarget {
+            date: d,
+            revenue_total: v[0],
+            revenue_category: v[1],
+            revenue_combo: v[2],
+            points_drink: v[3],
+            points_food: v[4],
+            points_combo: v[5],
+            points_combo_night: v[6],
+            points_combo_morning: v[7],
+            points_combo_regular: v[8],
+            qty_combo_night: v[9],
+            qty_combo_morning: v[10],
+            qty_combo_regular: v[11],
+            qty_food: v[12],
+            qty_drink: v[13],
+            qty_gift: v[14],
+            points_gift: v[15],
+            points_category: v[16],
+            bill_count: v[17],
+            points_ice_cream: v[18],
+            points_pizza: v[19],
+            points_popcorn: v[20],
+        });
+    }
+    Ok(out)
+}
+
+/// Reads the whole workbook: `So do` (D1, B2:B4, shift table, tree), `Taget ngay`, and the
+/// employee list from `KPI target nhân viên ngày`.
+pub fn read_workbook(path: &Path) -> Result<WorkbookData> {
+    let mut wb = open(path)?;
+    let so_do = sheet(&mut wb, SHEET_SO_DO)?;
+    // G10/G11 are formulas (derived TBB); G7:G9 are typed in. Only the formula tells them apart.
+    let formulas = wb
+        .worksheet_formula(&real_name(&wb, SHEET_SO_DO))
+        .map_err(|e| Error::Open(e.to_string()))?;
+    let (params, shifts, tree) = parse_so_do(&so_do, &formulas)?;
+    let daily = parse_daily(&sheet(&mut wb, SHEET_DAILY)?)?;
+    let employees = match sheet(&mut wb, SHEET_OUTPUT) {
+        Ok(r) => parse_employees(&r),
+        Err(Error::MissingSheet(_)) => vec![],
+        Err(e) => return Err(e),
+    };
+    Ok(WorkbookData {
+        store_code: employees.first().map(|e| e.store_code.clone()),
+        store_name: employees.first().map(|e| e.store_name.clone()).or_else(|| daily.store_name.clone()),
+        params,
+        shifts,
+        tree,
+        employees,
+        daily,
+    })
+}
+
+fn real_name<RS: Read + Seek>(wb: &Sheets<RS>, name: &str) -> String {
+    wb.sheet_names()
+        .into_iter()
+        .find(|n| norm(n) == norm(name))
+        .unwrap_or_else(|| name.into())
+}
+
+fn num_at(r: &Range<Data>, row: u32, col: u32, what: &str) -> Result<f64> {
+    number(cell(r, row, col)).ok_or_else(|| Error::Layout(format!("So do: ô {what} không phải số")))
+}
+
+fn parse_so_do(r: &Range<Data>, formulas: &Range<String>) -> Result<(MonthlyParams, Vec<ShiftConfig>, Tree)> {
+    let params = MonthlyParams {
+        month: date(cell(r, 0, 3)).ok_or_else(|| Error::Layout("So do: ô D1 (tháng) không phải ngày".into()))?,
+        vong_tua: num_at(r, 1, 1, "B2 (vòng tua)")?,
+        tbb: num_at(r, 2, 1, "B3 (Tbb)")?,
+        qua: num_at(r, 3, 1, "B4 (quà)")?,
+    };
+
+    let head = find_row(r, 0, "Ca làm việc").ok_or_else(|| Error::Layout("So do: không tìm thấy bảng ca 'Ca làm việc'".into()))?;
+    let mut shifts = vec![];
+    let mut row = head + 1;
+    loop {
+        let label = text(cell(r, row, 0));
+        if label.is_empty() || norm(&label).starts_with("tổng") {
+            break;
+        }
+        let code = shift_code(&label).ok_or_else(|| Error::Layout(format!("So do: không đọc được ca '{label}'")))?;
+        let is_formula = formulas.get_value((row, 6)).is_some_and(|f| !f.is_empty());
+        shifts.push(ShiftConfig {
+            code,
+            headcount: num_at(r, row, 1, &format!("B{}", row + 1))?,
+            pct: num_at(r, row, 2, &format!("C{}", row + 1))?,
+            tbb: if is_formula { None } else { number(cell(r, row, 6)) },
+        });
+        row += 1;
+    }
+
+    let top = (row..r.end().map(|e| e.0).unwrap_or(row))
+        .find(|&x| norm(&text(cell(r, x, 1))) == norm("Quản lý"))
+        .ok_or_else(|| Error::Layout("So do: không tìm thấy dòng 'Quản lý' của sơ đồ cây".into()))?;
+    let name = |row: u32| Some(text(cell(r, row, 2))).filter(|s| !s.is_empty());
+    let mut tree = Tree {
+        manager: name(top),
+        teams: vec![],
+    };
+    for row in top + 1..=r.end().map(|e| e.0).unwrap_or(top) {
+        let slot = text(cell(r, row, 1));
+        let ns = norm(&slot);
+        if ns.is_empty() {
+            break;
+        }
+        if ns.starts_with("trưởng ca") {
+            let kind = if ns.contains("sáng") {
+                TeamKind::Morning
+            } else if ns.contains("tối") {
+                TeamKind::Evening
+            } else if ns.contains("khuya") {
+                TeamKind::Night
+            } else {
+                return Err(Error::Layout(format!("So do: không rõ loại ca '{slot}' (dòng {})", row + 1)));
+            };
+            tree.teams.push(Team {
+                kind,
+                leader: name(row),
+                members: vec![],
+            });
+        } else {
+            let shift = shift_code(&slot).ok_or_else(|| Error::Layout(format!("So do: không đọc được ca '{slot}' (dòng {})", row + 1)))?;
+            let team = tree
+                .teams
+                .last_mut()
+                .ok_or_else(|| Error::Layout(format!("So do: '{slot}' nằm trước trưởng ca (dòng {})", row + 1)))?;
+            team.members.push(Slot {
+                shift,
+                employee: name(row),
+            });
+        }
+    }
+    Ok((params, shifts, tree))
+}
+
+fn parse_employees(r: &Range<Data>) -> Vec<Employee> {
+    let Some(head) = find_row(r, 0, "target_date") else { return vec![] };
+    let mut seen = std::collections::HashSet::new();
+    let mut out = vec![];
+    for row in head + 1..=r.end().map(|e| e.0).unwrap_or(head) {
+        let t = |c| text(cell(r, row, c));
+        let code = t(3);
+        if code.is_empty() || !seen.insert(code.to_lowercase()) {
+            continue;
+        }
+        out.push(Employee {
+            store_code: t(1),
+            store_name: t(2),
+            code,
+            name: t(4),
+            sale: t(5),
+            role: t(6),
+        });
+    }
+    out
+}
