@@ -1,0 +1,227 @@
+{
+ "month": "2026-11-01",
+ "days": 30,
+ "vong_tua": 2.77916666666667,
+ "tbb": 1809237.6311844077,
+ "qua": 12715500.0,
+ "shifts": {
+  "9-19": {
+   "label": "Ca 9h - 19h",
+   "count": 1.0,
+   "pct": 0.055,
+   "tbb_input": 700000
+  },
+  "12-22": {
+   "label": "Ca 12h - 22h",
+   "count": 0.0,
+   "pct": 0.054,
+   "tbb_input": 1100000
+  },
+  "14-24": {
+   "label": "Ca 14h - 24h",
+   "count": 1.0,
+   "pct": 0.0775,
+   "tbb_input": 1300000
+  },
+  "18-4": {
+   "label": "Ca 18h - 4h",
+   "count": 6.0,
+   "pct": 0.10506249999999999,
+   "tbb_input": null
+  },
+  "21-7": {
+   "label": "Ca 21h - 7h",
+   "count": 2.0,
+   "pct": 0.11856249999999999,
+   "tbb_input": null
+  }
+ },
+ "tree": [
+  {
+   "row": 16,
+   "section": "Tổng",
+   "slot": "Quản lý",
+   "name": "Phonght",
+   "shift": null
+  },
+  {
+   "row": 17,
+   "section": "Ca sáng",
+   "slot": "Trưởng ca sáng:",
+   "name": "ducth",
+   "shift": null
+  },
+  {
+   "row": 18,
+   "section": "Ca sáng",
+   "slot": "PV (9h-19h)",
+   "name": "dudt4823",
+   "shift": "9-19"
+  },
+  {
+   "row": 19,
+   "section": "Ca sáng",
+   "slot": "PV (12h-22h)",
+   "name": null,
+   "shift": "12-22"
+  },
+  {
+   "row": 20,
+   "section": "Ca sáng",
+   "slot": "PV (14h-24h)",
+   "name": "lamnt4424",
+   "shift": "14-24"
+  },
+  {
+   "row": 21,
+   "section": "Ca tối",
+   "slot": "Trưởng ca tối:",
+   "name": "nghiant01",
+   "shift": null
+  },
+  {
+   "row": 22,
+   "section": "Ca tối",
+   "slot": "PV (21h-7h)",
+   "name": "thinhnh",
+   "shift": "21-7"
+  },
+  {
+   "row": 23,
+   "section": "Ca tối",
+   "slot": "PV (18h-4h)",
+   "name": "linhln2885",
+   "shift": "18-4"
+  },
+  {
+   "row": 24,
+   "section": "Ca tối",
+   "slot": "PV (18h-4h)",
+   "name": "themtv3387",
+   "shift": "18-4"
+  },
+  {
+   "row": 25,
+   "section": "Ca tối",
+   "slot": "PV (18h-4h)",
+   "name": "nghianv4268",
+   "shift": "18-4"
+  },
+  {
+   "row": 26,
+   "section": "Ca tối",
+   "slot": "PV (18h-4h)",
+   "name": null,
+   "shift": "18-4"
+  },
+  {
+   "row": 27,
+   "section": "Ca khuya",
+   "slot": "Trưởng ca khuya:",
+   "name": "Phongpt1344",
+   "shift": null
+  },
+  {
+   "row": 28,
+   "section": "Ca khuya",
+   "slot": "PV (21h-7h)",
+   "name": "namnh4606",
+   "shift": "21-7"
+  },
+  {
+   "row": 29,
+   "section": "Ca khuya",
+   "slot": "PV (18h-4h)",
+   "name": "ngoantt3614",
+   "shift": "18-4"
+  },
+  {
+   "row": 30,
+   "section": "Ca khuya",
+   "slot": "PV (18h-4h)",
+   "name": "thiennha3130",
+   "shift": "18-4"
+  },
+  {
+   "row": 31,
+   "section": "Ca khuya",
+   "slot": "PV (18h-4h)",
+   "name": "tinhnt1741",
+   "shift": "18-4"
+  },
+  {
+   "row": 32,
+   "section": "Ca khuya",
+   "slot": "PV (18h-4h)",
+   "name": null,
+   "shift": "18-4"
+  }
+ ],
+ "employee_list": [
+  {
+   "sale": "0236",
+   "code": "ducth",
+   "shift_label": "07h-17h"
+  },
+  {
+   "sale": "1321",
+   "code": "nghiant01",
+   "shift_label": "17h-03h"
+  },
+  {
+   "sale": "1344",
+   "code": "phongpt1344",
+   "shift_label": "21h-07h"
+  },
+  {
+   "sale": "0858",
+   "code": "thinhnh",
+   "shift_label": "21h-07h"
+  },
+  {
+   "sale": "1741",
+   "code": "tinhnt1741",
+   "shift_label": "18h-04h"
+  },
+  {
+   "sale": "2885",
+   "code": "linhln2885",
+   "shift_label": "18h-04h"
+  },
+  {
+   "sale": "3130",
+   "code": "thiennha3130",
+   "shift_label": "18h-04h"
+  },
+  {
+   "sale": "3387",
+   "code": "themtv3387",
+   "shift_label": "18h-04h"
+  },
+  {
+   "sale": "3614",
+   "code": "ngoantt3614",
+   "shift_label": "18h-04h"
+  },
+  {
+   "sale": "4268",
+   "code": "nghianv4268",
+   "shift_label": "18h-04h"
+  },
+  {
+   "sale": "4424",
+   "code": "lamnt4424",
+   "shift_label": "12h-22h"
+  },
+  {
+   "sale": "4606",
+   "code": "namnh4606",
+   "shift_label": "21h-07h"
+  },
+  {
+   "sale": "4823",
+   "code": "dudt4823",
+   "shift_label": "09h-19h"
+  }
+ ]
+}

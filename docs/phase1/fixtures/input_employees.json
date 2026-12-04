@@ -1,0 +1,114 @@
+[
+ {
+  "code": "phonght",
+  "name": "HUỲNH THÁI PHONG",
+  "sale": "0150",
+  "role": "QUẢN LÝ",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "nghiant01",
+  "name": "NGUYỄN THANH NGHĨA",
+  "sale": "1321",
+  "role": "GIÁM SÁT",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "thinhnh",
+  "name": "NGUYỄN HOÀNG THỊNH",
+  "sale": "0858",
+  "role": "PHỤC VỤ",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "linhln2885",
+  "name": "Lê Nhật Linh",
+  "sale": "2885",
+  "role": "PHỤC VỤ",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "themtv3387",
+  "name": "Thái Văn Thêm",
+  "sale": "3387",
+  "role": "PHỤC VỤ",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "nghianv4268",
+  "name": "NGUYỄN VĂN NGHĨA",
+  "sale": "4268",
+  "role": "PHỤC VỤ",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "ducth",
+  "name": "TRƯƠNG HUỲNH ĐỨC",
+  "sale": "0236",
+  "role": "GIÁM SÁT",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "dudt4823",
+  "name": "ĐOÀN THÀNH DỰ",
+  "sale": "4823",
+  "role": "PHỤC VỤ",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "lamnt4424",
+  "name": "NGUYỄN THANH LÂM",
+  "sale": "4424",
+  "role": "PHỤC VỤ",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "phongpt1344",
+  "name": "PHAN THANH PHONG",
+  "sale": "1344",
+  "role": "GIÁM SÁT",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "namnh4606",
+  "name": "NGUYỄN HOÀNG NAM",
+  "sale": "4606",
+  "role": "PHỤC VỤ",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "ngoantt3614",
+  "name": "TRẦN THANH NGOAN",
+  "sale": "3614",
+  "role": "PHỤC VỤ",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "thiennha3130",
+  "name": "Nguyễn Hoàng Anh Thiện",
+  "sale": "3130",
+  "role": "PHỤC VỤ",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ },
+ {
+  "code": "tinhnt1741",
+  "name": "NGUYỄN THIỆN TÍNH",
+  "sale": "1741",
+  "role": "PHỤC VỤ",
+  "store_code": "7",
+  "store_name": "ICOOL Dương Bá Trạc"
+ }
+]

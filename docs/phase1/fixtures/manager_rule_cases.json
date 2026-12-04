@@ -1,0 +1,452 @@
+[
+ {
+  "date": "2026-11-01",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 55,
+   "BIA_DRINK": 261,
+   "COMBO": 291,
+   "GIFT": 3,
+   "FOOD": 168,
+   "BIA_DRINK_QTY": 689,
+   "COMBO_QTY": 15,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 73
+  }
+ },
+ {
+  "date": "2026-11-02",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 41,
+   "BIA_DRINK": 193,
+   "COMBO": 215,
+   "GIFT": 3,
+   "FOOD": 124,
+   "BIA_DRINK_QTY": 510,
+   "COMBO_QTY": 12,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 54
+  }
+ },
+ {
+  "date": "2026-11-03",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 41,
+   "BIA_DRINK": 195,
+   "COMBO": 217,
+   "GIFT": 3,
+   "FOOD": 125,
+   "BIA_DRINK_QTY": 515,
+   "COMBO_QTY": 12,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 54
+  }
+ },
+ {
+  "date": "2026-11-04",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 46,
+   "BIA_DRINK": 218,
+   "COMBO": 243,
+   "GIFT": 3,
+   "FOOD": 141,
+   "BIA_DRINK_QTY": 576,
+   "COMBO_QTY": 13,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 61
+  }
+ },
+ {
+  "date": "2026-11-05",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 54,
+   "BIA_DRINK": 255,
+   "COMBO": 284,
+   "GIFT": 3,
+   "FOOD": 164,
+   "BIA_DRINK_QTY": 673,
+   "COMBO_QTY": 14,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 71
+  }
+ },
+ {
+  "date": "2026-11-06",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 88,
+   "BIA_DRINK": 414,
+   "COMBO": 461,
+   "GIFT": 6,
+   "FOOD": 267,
+   "BIA_DRINK_QTY": 1093,
+   "COMBO_QTY": 23,
+   "GIFT_QTY": 6,
+   "FOOD_QTY": 116
+  }
+ },
+ {
+  "date": "2026-11-07",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 96,
+   "BIA_DRINK": 454,
+   "COMBO": 506,
+   "GIFT": 6,
+   "FOOD": 292,
+   "BIA_DRINK_QTY": 1198,
+   "COMBO_QTY": 25,
+   "GIFT_QTY": 6,
+   "FOOD_QTY": 127
+  }
+ },
+ {
+  "date": "2026-11-08",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 63,
+   "BIA_DRINK": 299,
+   "COMBO": 333,
+   "GIFT": 4,
+   "FOOD": 192,
+   "BIA_DRINK_QTY": 789,
+   "COMBO_QTY": 17,
+   "GIFT_QTY": 4,
+   "FOOD_QTY": 84
+  }
+ },
+ {
+  "date": "2026-11-09",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 46,
+   "BIA_DRINK": 219,
+   "COMBO": 244,
+   "GIFT": 3,
+   "FOOD": 141,
+   "BIA_DRINK_QTY": 578,
+   "COMBO_QTY": 13,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 61
+  }
+ },
+ {
+  "date": "2026-11-10",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 52,
+   "BIA_DRINK": 243,
+   "COMBO": 271,
+   "GIFT": 3,
+   "FOOD": 157,
+   "BIA_DRINK_QTY": 642,
+   "COMBO_QTY": 14,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 68
+  }
+ },
+ {
+  "date": "2026-11-11",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 62,
+   "BIA_DRINK": 293,
+   "COMBO": 326,
+   "GIFT": 4,
+   "FOOD": 189,
+   "BIA_DRINK_QTY": 774,
+   "COMBO_QTY": 17,
+   "GIFT_QTY": 4,
+   "FOOD_QTY": 82
+  }
+ },
+ {
+  "date": "2026-11-12",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 54,
+   "BIA_DRINK": 255,
+   "COMBO": 284,
+   "GIFT": 3,
+   "FOOD": 164,
+   "BIA_DRINK_QTY": 673,
+   "COMBO_QTY": 14,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 71
+  }
+ },
+ {
+  "date": "2026-11-13",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 87,
+   "BIA_DRINK": 412,
+   "COMBO": 459,
+   "GIFT": 6,
+   "FOOD": 265,
+   "BIA_DRINK_QTY": 1088,
+   "COMBO_QTY": 23,
+   "GIFT_QTY": 6,
+   "FOOD_QTY": 115
+  }
+ },
+ {
+  "date": "2026-11-14",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 101,
+   "BIA_DRINK": 478,
+   "COMBO": 532,
+   "GIFT": 6,
+   "FOOD": 308,
+   "BIA_DRINK_QTY": 1262,
+   "COMBO_QTY": 26,
+   "GIFT_QTY": 6,
+   "FOOD_QTY": 134
+  }
+ },
+ {
+  "date": "2026-11-15",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 64,
+   "BIA_DRINK": 303,
+   "COMBO": 337,
+   "GIFT": 4,
+   "FOOD": 195,
+   "BIA_DRINK_QTY": 800,
+   "COMBO_QTY": 17,
+   "GIFT_QTY": 4,
+   "FOOD_QTY": 85
+  }
+ },
+ {
+  "date": "2026-11-16",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 48,
+   "BIA_DRINK": 228,
+   "COMBO": 254,
+   "GIFT": 3,
+   "FOOD": 147,
+   "BIA_DRINK_QTY": 602,
+   "COMBO_QTY": 13,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 64
+  }
+ },
+ {
+  "date": "2026-11-17",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 47,
+   "BIA_DRINK": 222,
+   "COMBO": 247,
+   "GIFT": 3,
+   "FOOD": 143,
+   "BIA_DRINK_QTY": 586,
+   "COMBO_QTY": 13,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 62
+  }
+ },
+ {
+  "date": "2026-11-18",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 60,
+   "BIA_DRINK": 284,
+   "COMBO": 316,
+   "GIFT": 4,
+   "FOOD": 183,
+   "BIA_DRINK_QTY": 750,
+   "COMBO_QTY": 17,
+   "GIFT_QTY": 4,
+   "FOOD_QTY": 80
+  }
+ },
+ {
+  "date": "2026-11-19",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 99,
+   "BIA_DRINK": 469,
+   "COMBO": 522,
+   "GIFT": 6,
+   "FOOD": 302,
+   "BIA_DRINK_QTY": 1238,
+   "COMBO_QTY": 26,
+   "GIFT_QTY": 6,
+   "FOOD_QTY": 131
+  }
+ },
+ {
+  "date": "2026-11-20",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 114,
+   "BIA_DRINK": 537,
+   "COMBO": 599,
+   "GIFT": 7,
+   "FOOD": 346,
+   "BIA_DRINK_QTY": 1418,
+   "COMBO_QTY": 31,
+   "GIFT_QTY": 7,
+   "FOOD_QTY": 150
+  }
+ },
+ {
+  "date": "2026-11-21",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 112,
+   "BIA_DRINK": 528,
+   "COMBO": 588,
+   "GIFT": 7,
+   "FOOD": 340,
+   "BIA_DRINK_QTY": 1394,
+   "COMBO_QTY": 30,
+   "GIFT_QTY": 7,
+   "FOOD_QTY": 148
+  }
+ },
+ {
+  "date": "2026-11-22",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 67,
+   "BIA_DRINK": 315,
+   "COMBO": 351,
+   "GIFT": 4,
+   "FOOD": 203,
+   "BIA_DRINK_QTY": 832,
+   "COMBO_QTY": 18,
+   "GIFT_QTY": 4,
+   "FOOD_QTY": 88
+  }
+ },
+ {
+  "date": "2026-11-23",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 40,
+   "BIA_DRINK": 189,
+   "COMBO": 211,
+   "GIFT": 3,
+   "FOOD": 122,
+   "BIA_DRINK_QTY": 499,
+   "COMBO_QTY": 12,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 53
+  }
+ },
+ {
+  "date": "2026-11-24",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 53,
+   "BIA_DRINK": 248,
+   "COMBO": 276,
+   "GIFT": 3,
+   "FOOD": 160,
+   "BIA_DRINK_QTY": 655,
+   "COMBO_QTY": 14,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 70
+  }
+ },
+ {
+  "date": "2026-11-25",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 47,
+   "BIA_DRINK": 222,
+   "COMBO": 248,
+   "GIFT": 3,
+   "FOOD": 143,
+   "BIA_DRINK_QTY": 586,
+   "COMBO_QTY": 13,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 62
+  }
+ },
+ {
+  "date": "2026-11-26",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 62,
+   "BIA_DRINK": 291,
+   "COMBO": 325,
+   "GIFT": 4,
+   "FOOD": 188,
+   "BIA_DRINK_QTY": 768,
+   "COMBO_QTY": 17,
+   "GIFT_QTY": 4,
+   "FOOD_QTY": 82
+  }
+ },
+ {
+  "date": "2026-11-27",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 90,
+   "BIA_DRINK": 426,
+   "COMBO": 474,
+   "GIFT": 6,
+   "FOOD": 274,
+   "BIA_DRINK_QTY": 1125,
+   "COMBO_QTY": 24,
+   "GIFT_QTY": 6,
+   "FOOD_QTY": 119
+  }
+ },
+ {
+  "date": "2026-11-28",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 105,
+   "BIA_DRINK": 496,
+   "COMBO": 553,
+   "GIFT": 7,
+   "FOOD": 320,
+   "BIA_DRINK_QTY": 1309,
+   "COMBO_QTY": 28,
+   "GIFT_QTY": 7,
+   "FOOD_QTY": 139
+  }
+ },
+ {
+  "date": "2026-11-29",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 67,
+   "BIA_DRINK": 314,
+   "COMBO": 350,
+   "GIFT": 4,
+   "FOOD": 202,
+   "BIA_DRINK_QTY": 829,
+   "COMBO_QTY": 18,
+   "GIFT_QTY": 4,
+   "FOOD_QTY": 88
+  }
+ },
+ {
+  "date": "2026-11-30",
+  "employee_code": "phonght",
+  "expected": {
+   "bill_count_target": 40,
+   "BIA_DRINK": 191,
+   "COMBO": 212,
+   "GIFT": 3,
+   "FOOD": 123,
+   "BIA_DRINK_QTY": 504,
+   "COMBO_QTY": 12,
+   "GIFT_QTY": 3,
+   "FOOD_QTY": 54
+  }
+ }
+]
