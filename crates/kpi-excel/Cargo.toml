@@ -1,0 +1,18 @@
+[package]
+name = "kpi-excel"
+description = "Excel I/O for the KPI engine: reads Chia KPI.xlsx (calamine), writes the KPI import template (rust_xlsxwriter)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kpi-engine = { path = "../kpi-engine" }
+chrono.workspace = true
+serde.workspace = true
+calamine = { version = "0.39", features = ["dates"] }
+rust_xlsxwriter = "0.105"
+thiserror = "2"
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+serde_json.workspace = true

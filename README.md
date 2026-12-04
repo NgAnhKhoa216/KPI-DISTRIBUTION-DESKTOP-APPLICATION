@@ -18,3 +18,13 @@ DATABASE_URL=postgres://kpi:kpi@localhost/kpi cargo test -p kpi-db   # cần Pos
 ```
 
 User trong `DATABASE_URL` cần quyền `CREATEDB`. Chi tiết: `docs/phase2/ENGINE.md`.
+
+## Chạy ứng dụng (Phase 3)
+
+```bash
+cd ui && npm install && npm run build   # tạo ui/dist (cần cho cargo build crate kpi-app)
+npx tauri dev                           # trong thư mục ui: mở ứng dụng desktop
+cargo test -p kpi-excel -p kpi-app      # import/export Excel, view của app
+```
+
+Lần đầu mở: vào **Cài đặt**, nhập chuỗi kết nối PostgreSQL; migration chạy tự động. Sau đó **Cấu hình tháng → Import workbook**. Chi tiết: `docs/phase3/UI.md`.

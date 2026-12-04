@@ -202,3 +202,77 @@ async fn employee_without_allocation_warns(pool: PgPool) {
     }));
     assert_eq!(calc.rows.len(), 420);
 }
+
+/// Workbook-style setup in one call, then lookups the UI uses; re-importing the same month updates it.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn import_month_and_admin_lookups(pool: PgPool) {
+    let (params, shifts, tree) = so_do_input();
+    let emps = employees();
+    let m = import_month(
+        &pool,
+        "7",
+        "ICOOL Dương Bá Trạc",
+        &emps,
+        &params,
+        &shifts,
+        &tree,
+        &daily_targets(),
+        "/x/Chia KPI.xlsx",
+    )
+    .await
+    .unwrap();
+    assert!(m.created_period);
+    assert_eq!(m.daily.status, "OK");
+    assert!(is_imported_file(&pool, "/x/Chia KPI.xlsx").await.unwrap());
+    let again = import_month(
+        &pool,
+        "7",
+        "ICOOL Dương Bá Trạc",
+        &emps,
+        &params,
+        &shifts,
+        &tree,
+        &daily_targets(),
+        "/x/b.xlsx",
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (again.store_id, again.period_id, again.created_period),
+        (m.store_id, m.period_id, false)
+    );
+    assert_eq!(list_employees(&pool, m.store_id).await.unwrap().len(), emps.len());
+    assert_eq!(list_imports(&pool, m.period_id).await.unwrap().len(), 2);
+    let p = &list_periods(&pool, m.store_id).await.unwrap()[0];
+    assert_close(p.revenue_target, 3_633_000_000.0, "B1");
+
+    let calc = generate(&pool, m.period_id, None).await.unwrap();
+    let calcs = list_calculations(&pool, m.period_id).await.unwrap();
+    assert_eq!((calcs[0].id, calcs[0].row_count), (calc.id, 420));
+
+    // edit + deactivate: a deactivated employee drops out of the next generation
+    let thinh = list_employees(&pool, m.store_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|e| e.code == "thinhnh")
+        .unwrap();
+    let mut e = emps.iter().find(|e| e.code == "thinhnh").unwrap().clone();
+    e.name = "Thịnh".into();
+    update_employee(&pool, thinh.id, &e).await.unwrap();
+    set_employee_active(&pool, thinh.id, false).await.unwrap();
+    let calc2 = generate(&pool, m.period_id, None).await.unwrap();
+    assert_eq!(calc2.rows.len(), 390);
+
+    // tree naming an unknown employee is refused before anything is saved
+    let mut bad = tree.clone();
+    bad.teams[0].leader = Some("ghost".into());
+    let err = import_month(&pool, "8", "Khác", &[], &params, &shifts, &bad, &daily_targets(), "c.xlsx")
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("sơ đồ cây"), "{err}");
+    assert!(find_period(&pool, ensure_store(&pool, "8", "Khác").await.unwrap(), params.month)
+        .await
+        .unwrap()
+        .is_none());
+}

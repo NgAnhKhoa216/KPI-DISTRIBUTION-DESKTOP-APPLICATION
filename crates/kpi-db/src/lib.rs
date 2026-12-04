@@ -11,6 +11,9 @@ use std::collections::HashMap;
 
 pub use sqlx::PgPool as Pool;
 
+mod admin;
+pub use admin::*;
+
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 pub const ENGINE_VERSION: &str = concat!("kpi-engine ", env!("CARGO_PKG_VERSION"));
 
@@ -197,7 +200,7 @@ pub async fn set_tree(pool: &PgPool, period_id: i64, tree: &Tree) -> Result<()> 
     Ok(())
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct ImportResult {
     pub import_id: i64,
     /// OK, WARNING (saved, e.g. missing dates) or FAILED (nothing saved).

@@ -1,0 +1,363 @@
+//! Tauri commands. Thin: each one loads/saves through kpi-db, reads/writes through kpi-excel and
+//! leaves every calculation to kpi-engine. Errors reach the UI as Vietnamese text.
+
+use crate::config::{self, AppConfig};
+use crate::views::*;
+use chrono::{Datelike, NaiveDate};
+use kpi_db as db;
+use kpi_engine::*;
+use serde::Serialize;
+use sqlx::postgres::PgPoolOptions;
+use std::path::{Path, PathBuf};
+use tauri::{AppHandle, Manager, State};
+use tokio::sync::RwLock;
+
+#[derive(Default)]
+pub struct AppState {
+    pub pool: RwLock<Option<db::Pool>>,
+}
+
+type Res<T> = Result<T, String>;
+
+fn s<E: std::fmt::Display>(e: E) -> String {
+    e.to_string()
+}
+
+async fn pool(st: &State<'_, AppState>) -> Res<db::Pool> {
+    st.pool
+        .read()
+        .await
+        .clone()
+        .ok_or_else(|| "Chưa kết nối cơ sở dữ liệu. Vào Cài đặt để nhập chuỗi kết nối PostgreSQL.".into())
+}
+
+fn config_dir(app: &AppHandle) -> Res<PathBuf> {
+    app.path().app_config_dir().map_err(s)
+}
+
+/// Connects and runs pending migrations (automatic on start and on save).
+pub async fn connect(url: &str) -> Res<db::Pool> {
+    let pool = PgPoolOptions::new()
+        .max_connections(5)
+        .acquire_timeout(std::time::Duration::from_secs(5))
+        .connect(url)
+        .await
+        .map_err(|e| format!("Không kết nối được PostgreSQL: {e}"))?;
+    db::migrate(&pool)
+        .await
+        .map_err(|e| format!("Lỗi cập nhật cấu trúc CSDL (migration): {e}"))?;
+    Ok(pool)
+}
+
+// ---------- settings ----------
+
+#[derive(Serialize)]
+pub struct Settings {
+    pub database_url: String,
+    pub connected: bool,
+    pub config_path: String,
+}
+
+#[tauri::command]
+pub async fn get_settings(app: AppHandle, st: State<'_, AppState>) -> Res<Settings> {
+    let dir = config_dir(&app)?;
+    Ok(Settings {
+        database_url: config::load(&dir).database_url,
+        connected: st.pool.read().await.is_some(),
+        config_path: config::path(&dir).display().to_string(),
+    })
+}
+
+/// Saves only after a successful connection, so a typo never replaces a working setting.
+#[tauri::command]
+pub async fn save_settings(app: AppHandle, st: State<'_, AppState>, database_url: String) -> Res<()> {
+    let p = connect(&database_url).await?;
+    config::save(&config_dir(&app)?, &AppConfig { database_url }).map_err(s)?;
+    *st.pool.write().await = Some(p);
+    Ok(())
+}
+
+// ---------- stores, roles, employees ----------
+
+#[tauri::command]
+pub async fn list_stores(st: State<'_, AppState>) -> Res<Vec<db::StoreRow>> {
+    db::list_stores(&pool(&st).await?).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn create_store(st: State<'_, AppState>, code: String, name: String) -> Res<i64> {
+    db::create_store(&pool(&st).await?, code.trim(), name.trim()).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn list_roles(st: State<'_, AppState>) -> Res<Vec<db::RoleRow>> {
+    db::list_roles(&pool(&st).await?).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn create_role(st: State<'_, AppState>, name: String) -> Res<i64> {
+    let name = name.trim().to_uppercase();
+    if name.is_empty() {
+        return Err("Tên vai trò không được để trống".into());
+    }
+    db::create_role(&pool(&st).await?, &name).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn list_employees(st: State<'_, AppState>, store_id: i64) -> Res<Vec<db::EmployeeRow>> {
+    db::list_employees(&pool(&st).await?, store_id).await.map_err(s)
+}
+
+#[derive(serde::Deserialize)]
+pub struct EmployeeInput {
+    pub code: String,
+    pub name: String,
+    pub sale: String,
+    pub role: String,
+}
+
+/// Creates (`id` = null) or edits an employee.
+#[tauri::command]
+pub async fn save_employee(st: State<'_, AppState>, store_id: i64, id: Option<i64>, emp: EmployeeInput) -> Res<i64> {
+    let (code, name) = (emp.code.trim().to_string(), emp.name.trim().to_string());
+    if code.is_empty() || name.is_empty() {
+        return Err("Mã và tên nhân viên là bắt buộc".into());
+    }
+    let e = Employee {
+        code,
+        name,
+        sale: emp.sale.trim().into(),
+        role: emp.role,
+        store_code: String::new(),
+        store_name: String::new(),
+    };
+    let p = pool(&st).await?;
+    match id {
+        Some(id) => db::update_employee(&p, id, &e).await.map(|_| id),
+        None => db::create_employee(&p, store_id, &e).await,
+    }
+    .map_err(|e| {
+        let m = e.to_string();
+        if m.contains("employees_store_code_uq") {
+            "Mã nhân viên đã tồn tại trong cửa hàng".into()
+        } else {
+            m
+        }
+    })
+}
+
+#[tauri::command]
+pub async fn set_employee_active(st: State<'_, AppState>, id: i64, active: bool) -> Res<()> {
+    db::set_employee_active(&pool(&st).await?, id, active).await.map_err(s)
+}
+
+// ---------- monthly periods, shifts, tree ----------
+
+#[tauri::command]
+pub async fn list_periods(st: State<'_, AppState>, store_id: i64) -> Res<Vec<db::PeriodRow>> {
+    db::list_periods(&pool(&st).await?, store_id).await.map_err(s)
+}
+
+/// New month: B2:B4 inputs; the shift table and tree are copied from the latest earlier month.
+#[tauri::command]
+pub async fn create_period(st: State<'_, AppState>, store_id: i64, params: MonthlyParams) -> Res<i64> {
+    let p = pool(&st).await?;
+    let month = params.month.with_day0(0).ok_or("Tháng không hợp lệ")?;
+    let params = MonthlyParams { month, ..params };
+    let previous = db::list_periods(&p, store_id)
+        .await
+        .map_err(s)?
+        .into_iter()
+        .find(|x| x.month < month);
+    let id = db::create_period(&p, store_id, &params).await.map_err(|e| {
+        let m = e.to_string();
+        if m.contains("monthly_kpi_periods_store_id_month_key") {
+            "Tháng này đã có kỳ KPI".into()
+        } else {
+            m
+        }
+    })?;
+    if let Some(prev) = previous {
+        let inp = db::load_inputs(&p, prev.id).await.map_err(s)?;
+        db::set_shift_configs(&p, id, &inp.shifts).await.map_err(s)?;
+        db::set_tree(&p, id, &inp.tree).await.map_err(s)?;
+    }
+    Ok(id)
+}
+
+#[tauri::command]
+pub async fn get_period(st: State<'_, AppState>, store_id: i64, period_id: i64) -> Res<PeriodView> {
+    let p = pool(&st).await?;
+    let row = db::list_periods(&p, store_id)
+        .await
+        .map_err(s)?
+        .into_iter()
+        .find(|x| x.id == period_id)
+        .ok_or("Không tìm thấy kỳ KPI")?;
+    let inp = db::load_inputs(&p, period_id).await.map_err(s)?;
+    let imports = db::list_imports(&p, period_id).await.map_err(s)?;
+    let calcs = db::list_calculations(&p, period_id).await.map_err(s)?;
+    Ok(period_view(row, inp, imports, calcs))
+}
+
+/// Engine run on unsaved inputs: "preview the impact" before saving.
+#[tauri::command]
+pub fn preview_allocation(params: MonthlyParams, shifts: Vec<ShiftConfig>, tree: Tree) -> AllocationView {
+    allocation_view(&params, &shifts, &tree)
+}
+
+#[tauri::command]
+pub async fn save_period_setup(
+    st: State<'_, AppState>,
+    period_id: i64,
+    params: MonthlyParams,
+    shifts: Vec<ShiftConfig>,
+    tree: Tree,
+) -> Res<()> {
+    let p = pool(&st).await?;
+    db::update_period_params(&p, period_id, &params).await.map_err(s)?;
+    db::set_shift_configs(&p, period_id, &shifts).await.map_err(s)?;
+    db::set_tree(&p, period_id, &tree).await.map_err(|e| {
+        let m = e.to_string();
+        if m.contains("employee_shift_assignments_emp_uq") {
+            "Một nhân viên chỉ được xếp vào một vị trí trong sơ đồ cây".into()
+        } else {
+            m
+        }
+    })
+}
+
+// ---------- Excel import ----------
+
+fn path_str(p: &Path) -> String {
+    p.display().to_string()
+}
+
+#[tauri::command]
+pub async fn preview_workbook(path: PathBuf) -> Res<WorkbookPreview> {
+    let data = tokio::task::spawn_blocking(move || kpi_excel::read_workbook(&path))
+        .await
+        .map_err(s)?
+        .map_err(s)?;
+    let allocation = allocation_view(&data.params, &data.shifts, &data.tree);
+    let daily = daily_preview(data.params.month, data.daily.clone());
+    Ok(WorkbookPreview { data, allocation, daily })
+}
+
+/// Saves the whole month from the workbook (the file itself is only read, never modified).
+#[tauri::command]
+pub async fn import_workbook(st: State<'_, AppState>, path: PathBuf) -> Res<db::MonthImport> {
+    let p = pool(&st).await?;
+    let file = path_str(&path);
+    let d = tokio::task::spawn_blocking(move || kpi_excel::read_workbook(&path))
+        .await
+        .map_err(s)?
+        .map_err(s)?;
+    let code = d
+        .store_code
+        .clone()
+        .filter(|c| !c.is_empty())
+        .ok_or("Workbook không có mã cửa hàng (sheet KPI target nhân viên ngày)")?;
+    let name = d.store_name.clone().unwrap_or_else(|| code.clone());
+    db::import_month(&p, &code, &name, &d.employees, &d.params, &d.shifts, &d.tree, &d.daily.days, &file)
+        .await
+        .map_err(s)
+}
+
+#[tauri::command]
+pub async fn preview_daily_targets(path: PathBuf, month: NaiveDate) -> Res<DailyPreview> {
+    let f = tokio::task::spawn_blocking(move || kpi_excel::read_daily_targets(&path))
+        .await
+        .map_err(s)?
+        .map_err(s)?;
+    Ok(daily_preview(month, f))
+}
+
+#[tauri::command]
+pub async fn import_daily_targets(st: State<'_, AppState>, period_id: i64, path: PathBuf) -> Res<db::ImportResult> {
+    let p = pool(&st).await?;
+    let file = path_str(&path);
+    let f = tokio::task::spawn_blocking(move || kpi_excel::read_daily_targets(&path))
+        .await
+        .map_err(s)?
+        .map_err(s)?;
+    db::import_daily_targets(&p, period_id, &file, &f.days, None).await.map_err(s)
+}
+
+// ---------- generation, approval, review ----------
+
+#[derive(Serialize)]
+pub struct GenerateResult {
+    pub id: i64,
+    pub version: i32,
+    pub rows: usize,
+    pub warnings: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn generate_kpis(st: State<'_, AppState>, period_id: i64) -> Res<GenerateResult> {
+    let c = db::generate(&pool(&st).await?, period_id, None).await.map_err(s)?;
+    Ok(GenerateResult {
+        id: c.id,
+        version: c.version,
+        rows: c.rows.len(),
+        warnings: c.warnings.iter().map(ToString::to_string).collect(),
+    })
+}
+
+#[tauri::command]
+pub async fn approve_calculation(st: State<'_, AppState>, calc_id: i64, confirm_replace: bool) -> Res<()> {
+    db::approve(&pool(&st).await?, calc_id, None, confirm_replace).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn load_kpis(st: State<'_, AppState>, calc_id: i64) -> Res<Vec<DailyEmployeeKpi>> {
+    db::load_kpis(&pool(&st).await?, calc_id).await.map_err(s)
+}
+
+// ---------- Excel export ----------
+
+#[derive(serde::Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+pub enum ExportKind {
+    /// `KPI target nhân viên ngày` import template, all employees.
+    Template,
+    /// Same template, one employee.
+    Employee,
+    /// Month totals per employee.
+    Summary,
+}
+
+#[tauri::command]
+pub async fn export_excel(
+    st: State<'_, AppState>,
+    calc_id: i64,
+    kind: ExportKind,
+    employee_code: Option<String>,
+    path: PathBuf,
+) -> Res<usize> {
+    let p = pool(&st).await?;
+    let path = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("xlsx")) {
+        path
+    } else {
+        path.with_extension("xlsx")
+    };
+    if db::is_imported_file(&p, &path_str(&path)).await.map_err(s)? {
+        return Err("Không được ghi đè file Excel gốc đã import. Hãy chọn tên file khác.".into());
+    }
+    let (_, month, store) = db::calculation_period(&p, calc_id).await.map_err(s)?;
+    let mut rows = db::load_kpis(&p, calc_id).await.map_err(s)?;
+    if let ExportKind::Employee = kind {
+        let code = employee_code.ok_or("Chưa chọn nhân viên")?.to_lowercase();
+        rows.retain(|r| r.employee_code.to_lowercase() == code);
+    }
+    let n = rows.len();
+    tokio::task::spawn_blocking(move || match kind {
+        ExportKind::Summary => kpi_excel::write_monthly_summary(&path, &store, month, &rows),
+        _ => kpi_excel::write_kpi_template(&path, &store, month, &rows),
+    })
+    .await
+    .map_err(s)?
+    .map_err(s)?;
+    Ok(n)
+}

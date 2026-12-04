@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 kpi-engine = { path = "../kpi-engine" }
 chrono.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "chrono", "json", "migrate", "macros"] }
 thiserror = "2"
