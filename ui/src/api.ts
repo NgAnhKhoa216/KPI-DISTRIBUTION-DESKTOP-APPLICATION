@@ -108,7 +108,7 @@ export type WorkbookPreview = {
 export type ImportResult = { import_id: number; status: "OK" | "WARNING" | "FAILED"; warnings: unknown[] };
 export type MonthImport = { store_id: number; period_id: number; created_period: boolean; employees: number; daily: ImportResult };
 export type GenerateResult = { id: number; version: number; rows: number; warnings: string[] };
-export type Settings = { database_url: string; connected: boolean; config_path: string };
+export type Settings = { database_url: string; connected: boolean; config_path: string; log_dir: string };
 export type ExportKind = "template" | "employee" | "summary";
 
 export const api = {
@@ -137,6 +137,8 @@ export const api = {
   loadKpis: (calcId: number) => invoke<DailyEmployeeKpi[]>("load_kpis", { calcId }),
   exportExcel: (calcId: number, kind: ExportKind, employeeCode: string | null, path: string) =>
     invoke<number>("export_excel", { calcId, kind, employeeCode, path }),
+  backupDb: (path: string) => invoke<void>("backup_db", { path }),
+  restoreDb: (path: string) => invoke<void>("restore_db", { path }),
 };
 
 /** The 9 output metrics, in the order of the output sheet (columns H..P). */

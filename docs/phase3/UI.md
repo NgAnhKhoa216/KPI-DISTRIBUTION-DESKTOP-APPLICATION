@@ -45,7 +45,7 @@ cd ui && npm run build          # cần có ui/dist trước khi cargo build/tes
 cargo test --workspace          # kpi-db cần DATABASE_URL, xem README
 ```
 
-Đóng gói Windows `.exe` (NSIS), sao lưu/khôi phục, log: Phase 4.
+Đóng gói Windows `.exe` (NSIS), sao lưu/khôi phục, log: Phase 4, xem `docs/phase4/BUILD.md`.
 
 ![Tổng quan](tong-quan.png)
 ![Sơ đồ cây](so-do-cay.png)

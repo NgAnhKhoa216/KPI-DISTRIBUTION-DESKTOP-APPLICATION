@@ -100,3 +100,45 @@ fn bad_files_give_clear_errors() {
     assert!(e.contains(".xlsx"), "{e}");
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// Phase 4 final check: the exported template equals the original sheet `KPI target nhân viên ngày`
+/// of the November 2026 workbook, cell for cell (A1:Q427). Text cells must match exactly and stay
+/// text; numbers must match the workbook's cached formula results.
+#[test]
+fn export_matches_original_sheet() {
+    let wb = read_workbook(&workbook()).unwrap();
+    let targets = compute_targets(&wb.params);
+    let alloc = allocate(&targets, &wb.params, &wb.shifts, &wb.tree);
+    let gen = generate_daily_kpis(&wb.employees, &wb.daily.days, &alloc.by_code);
+
+    let dir = std::env::temp_dir().join(format!("kpi-excel-orig-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("kpi.xlsx");
+    write_kpi_template(&out, "ICOOL Dương Bá Trạc", wb.params.month, &gen.rows).unwrap();
+
+    let sheet = "KPI target nhân viên ngày";
+    let orig = open_workbook_auto(workbook()).unwrap().worksheet_range(sheet).unwrap();
+    let ours = open_workbook_auto(&out).unwrap().worksheet_range(sheet).unwrap();
+    // empty and "" are the same cell to the importer
+    let norm = |d: Option<&Data>| match d {
+        None | Some(Data::Empty) => Data::String(String::new()),
+        Some(Data::Int(i)) => Data::Float(*i as f64),
+        Some(d) => d.clone(),
+    };
+    let mut cells = 0;
+    for r in 0..427u32 {
+        for c in 0..17u32 {
+            let (a, b) = (norm(orig.get_value((r, c))), norm(ours.get_value((r, c))));
+            match (&a, &b) {
+                (Data::Float(x), Data::Float(y)) => {
+                    assert!((x - y).abs() <= 1e-9 * x.abs().max(1.0), "{r},{c}: excel {x} app {y}")
+                }
+                _ => assert_eq!(a, b, "cell row {} col {}", r + 1, c + 1),
+            }
+            cells += 1;
+        }
+    }
+    assert_eq!(cells, 427 * 17);
+    assert_eq!(ours.height(), orig.height(), "no extra rows");
+    std::fs::remove_dir_all(dir).ok();
+}

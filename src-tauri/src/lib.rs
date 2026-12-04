@@ -11,9 +11,19 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(
+            // %LOCALAPPDATA%\vn.icool.chiakpi\logs\Chia KPI.log, rotated at 5 MB
+            tauri_plugin_log::Builder::new()
+                .level(log::LevelFilter::Info)
+                .max_file_size(5_000_000)
+                .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(5))
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
         .setup(|app| {
+            log::info!("Chia KPI {} started", app.package_info().version);
+            std::panic::set_hook(Box::new(|p| log::error!("panic: {p}")));
             // connect with the saved settings; if it fails the UI opens Cài đặt
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -51,6 +61,8 @@ pub fn run() {
             commands::approve_calculation,
             commands::load_kpis,
             commands::export_excel,
+            commands::backup_db,
+            commands::restore_db,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Chia KPI");
