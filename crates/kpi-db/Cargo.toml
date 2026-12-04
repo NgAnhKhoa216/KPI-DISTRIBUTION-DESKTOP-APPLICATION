@@ -1,0 +1,16 @@
+[package]
+name = "kpi-db"
+description = "PostgreSQL repository (SQLx) for the KPI engine: schema, migrations, transactional KPI generation."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kpi-engine = { path = "../kpi-engine" }
+chrono.workspace = true
+serde_json.workspace = true
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "chrono", "json", "migrate", "macros"] }
+thiserror = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

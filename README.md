@@ -9,3 +9,12 @@ Quy tắc bắt buộc: **QUẢN LÝ = 100% target ngày của cửa hàng.**
 2. Rust KPI Calculation Engine + PostgreSQL
 3. Giao diện Tauri Desktop
 4. Kiểm thử, xuất Excel, đóng gói Windows .exe
+
+## Chạy test (Phase 2)
+
+```bash
+cargo test -p kpi-engine                       # engine, không cần DB
+DATABASE_URL=postgres://kpi:kpi@localhost/kpi cargo test -p kpi-db   # cần PostgreSQL; mỗi test tạo DB riêng
+```
+
+User trong `DATABASE_URL` cần quyền `CREATEDB`. Chi tiết: `docs/phase2/ENGINE.md`.

@@ -1,0 +1,204 @@
+//! Integration tests against PostgreSQL. Each test gets a fresh database with migrations applied.
+//! Run: DATABASE_URL=postgres://kpi:kpi@localhost/kpi cargo test -p kpi-db
+
+#[path = "../../kpi-engine/tests/common/mod.rs"]
+mod common;
+
+use common::*;
+use kpi_db::*;
+use kpi_engine::*;
+use sqlx::PgPool;
+use std::collections::HashMap;
+
+/// Seeds store, employees, period, shift table, tree and daily targets from the November 2026 fixtures.
+async fn seed(pool: &PgPool) -> i64 {
+    let (params, shifts, tree) = so_do_input();
+    let emps = employees();
+    let store = create_store(pool, &emps[0].store_code, &emps[0].store_name).await.unwrap();
+    for e in &emps {
+        create_employee(pool, store, e).await.unwrap();
+    }
+    let period = create_period(pool, store, &params).await.unwrap();
+    set_shift_configs(pool, period, &shifts).await.unwrap();
+    set_tree(pool, period, &tree).await.unwrap();
+    let imp = import_daily_targets(pool, period, "Chia KPI.xlsx", &daily_targets(), None)
+        .await
+        .unwrap();
+    assert_eq!(imp.status, "OK", "{:?}", imp.warnings);
+    period
+}
+
+fn by_key(rows: &[DailyEmployeeKpi]) -> HashMap<(String, String), &DailyEmployeeKpi> {
+    rows.iter()
+        .map(|r| ((r.employee_code.clone(), r.target_date.to_string()), r))
+        .collect()
+}
+
+/// Regression: stored rows equal the workbook (420 rows x 9 metrics) and survive a DB round trip exactly.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn generate_matches_workbook(pool: PgPool) {
+    let period = seed(&pool).await;
+    let calc = generate(&pool, period, None).await.unwrap();
+    assert!(calc.warnings.is_empty(), "{:?}", calc.warnings);
+    let stored = load_kpis(&pool, calc.id).await.unwrap();
+    assert_eq!(stored, calc.rows, "f64 must round-trip through double precision");
+    let got = by_key(&stored);
+    let expected = fixture("expected_daily_employee_kpi.json");
+    let expected = expected.as_array().unwrap();
+    assert_eq!(stored.len(), expected.len());
+    for x in expected {
+        let r = got[&(
+            x["employee_code"].as_str().unwrap().to_string(),
+            x["target_date"].as_str().unwrap().to_string(),
+        )];
+        assert_eq!(r.employee_sale, x["employee_sale"]);
+        for m in Metric::ALL {
+            assert_close(
+                r.kpi.get(m),
+                f(&x[m.code()]),
+                &format!("{} {} {}", r.employee_code, r.target_date, m.code()),
+            );
+        }
+    }
+    // manager rows have no allocation link; everyone else has one with both factors
+    let (mgr_alloc, normal_missing): (i64, i64) = sqlx::query_as(
+        "select count(*) filter (where employee_role_name = 'QUẢN LÝ' and allocation_id is not null),
+                count(*) filter (where employee_role_name <> 'QUẢN LÝ' and allocation_id is null)
+         from daily_employee_kpis where calculation_id = $1",
+    )
+    .bind(calc.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((mgr_alloc, normal_missing), (0, 0));
+}
+
+/// [S1][S2] Manager rows in the DB equal the stored daily store target for every field.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn manager_rows_equal_store_target(pool: PgPool) {
+    let period = seed(&pool).await;
+    let calc = generate(&pool, period, None).await.unwrap();
+    let bad: i64 = sqlx::query_scalar(
+        "select count(*) from daily_employee_kpis k join daily_store_targets t on t.id = k.daily_store_target_id
+         where k.calculation_id = $1 and k.employee_role_name = 'QUẢN LÝ' and not (
+           k.bill_count_target = t.bill_count and k.bia_drink = t.points_drink and k.combo = t.points_combo
+           and k.gift = t.points_gift and k.food = t.points_food and k.bia_drink_qty = t.qty_drink
+           and k.combo_qty = t.qty_combo_night + t.qty_combo_morning + t.qty_combo_regular
+           and k.gift_qty = t.qty_gift and k.food_qty = t.qty_food)",
+    )
+    .bind(calc.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(bad, 0);
+}
+
+/// [S7] An employee placed twice in one period's tree is rejected by the database.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn duplicate_assignment_rejected(pool: PgPool) {
+    let period = seed(&pool).await;
+    let (_, _, mut tree) = so_do_input();
+    tree.teams[2].members[4].employee = Some("thinhnh".into());
+    assert!(set_tree(&pool, period, &tree).await.is_err());
+}
+
+/// [S8] Duplicate dates fail the import (nothing saved); missing dates are saved with a warning.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn import_validation(pool: PgPool) {
+    let period = seed(&pool).await;
+    let mut dup = daily_targets();
+    dup.push(dup[0].clone());
+    let r = import_daily_targets(&pool, period, "dup.xlsx", &dup, None).await.unwrap();
+    assert_eq!(r.status, "FAILED");
+    let saved: i64 = sqlx::query_scalar("select count(*) from daily_store_targets where import_id = $1")
+        .bind(r.import_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(saved, 0);
+    // a failed import does not replace the current targets
+    assert_eq!(load_inputs(&pool, period).await.unwrap().days.len(), 30);
+
+    let mut short = daily_targets();
+    short.pop();
+    let r = import_daily_targets(&pool, period, "short.xlsx", &short, None).await.unwrap();
+    assert_eq!(r.status, "WARNING");
+    let calc = generate(&pool, period, None).await.unwrap();
+    assert!(calc.warnings.iter().any(|w| matches!(w, Warning::MissingDate { .. })));
+    assert_eq!(calc.rows.len(), 14 * 29);
+}
+
+/// [S10][S11][S12] Versions never collide or duplicate; replacing an approved month needs
+/// confirmation; approved rows stay frozen even after the tree changes.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn approval_and_history(pool: PgPool) {
+    let period = seed(&pool).await;
+    let v1 = generate(&pool, period, None).await.unwrap();
+    approve(&pool, v1.id, None, false).await.unwrap();
+    let before = load_kpis(&pool, v1.id).await.unwrap();
+
+    // change next calculation's allocation: move thinhnh (21h-7h) into an 18h-4h slot
+    let (_, _, mut tree) = so_do_input();
+    tree.teams[1].members[0].employee = None;
+    tree.teams[1].members[4].employee = Some("thinhnh".into());
+    set_tree(&pool, period, &tree).await.unwrap();
+
+    let v2 = generate(&pool, period, None).await.unwrap();
+    assert_eq!((v1.version, v2.version), (1, 2));
+    let dupes: i64 = sqlx::query_scalar(
+        "select count(*) from (select 1 from daily_employee_kpis where calculation_id = $1
+         group by employee_id, target_date having count(*) > 1) d",
+    )
+    .bind(v2.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(dupes, 0);
+
+    match approve(&pool, v2.id, None, false).await {
+        Err(Error::ApprovedExists { approved }) => assert_eq!(approved, v1.id),
+        other => panic!("expected ApprovedExists, got {other:?}"),
+    }
+    approve(&pool, v2.id, None, true).await.unwrap();
+    let status: Vec<String> = sqlx::query_scalar("select status from calculation_history where period_id = $1 order by version")
+        .bind(period)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(status, ["SUPERSEDED", "APPROVED"]);
+
+    // v1 unchanged; v2 reflects the new slot
+    assert_eq!(load_kpis(&pool, v1.id).await.unwrap(), before);
+    let thinh = |rows: &[DailyEmployeeKpi]| rows.iter().find(|r| r.employee_code == "thinhnh").unwrap().kpi.points_drink;
+    assert_close(thinh(&before), 261.0 * 0.11856249999999999, "v1 21h-7h");
+    assert_close(thinh(&v2.rows), 261.0 * 0.10506249999999999, "v2 18h-4h");
+
+    // the database itself refuses to edit or delete approved rows
+    for sql in [
+        "update daily_employee_kpis set bia_drink = 0 where calculation_id = $1",
+        "delete from daily_employee_kpis where calculation_id = $1",
+        "update employee_allocation_percentages set dt_pct = 0 where calculation_id = $1",
+    ] {
+        assert!(sqlx::query(sql).bind(v1.id).execute(&pool).await.is_err(), "{sql}");
+    }
+    let audits: i64 = sqlx::query_scalar("select count(*) from audit_logs where action in ('GENERATE_KPI', 'APPROVE_KPI')")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(audits, 4);
+}
+
+/// [S6] An active employee missing from the tree gets no invented rows and a warning.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn employee_without_allocation_warns(pool: PgPool) {
+    let period = seed(&pool).await;
+    let store: i64 = sqlx::query_scalar("select id from stores").fetch_one(&pool).await.unwrap();
+    let mut e = employees()[2].clone();
+    e.code = "newbie".into();
+    create_employee(&pool, store, &e).await.unwrap();
+    let calc = generate(&pool, period, None).await.unwrap();
+    assert!(calc.warnings.contains(&Warning::MissingAllocation {
+        employee_code: "newbie".into()
+    }));
+    assert_eq!(calc.rows.len(), 420);
+}
