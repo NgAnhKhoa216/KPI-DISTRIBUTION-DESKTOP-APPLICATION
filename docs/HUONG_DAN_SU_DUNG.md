@@ -29,7 +29,11 @@ Không có file? Dùng **Hoặc tạo tháng mới**: nhập tháng, vòng tua, 
 
 Tháng nào đã tạo mà bảng ca trống (Ca & sơ đồ cây báo "Ca … không có trong bảng ca", tổng 0%): ở mục **Phân bổ theo ca**, chọn tháng ở ô **Chép ca & sơ đồ từ tháng…** rồi bấm **Chép**. Target tháng và target ngày giữ nguyên.
 
-Phần **Target tháng** và **Phân bổ theo ca** bên dưới cho sửa vòng tua, doanh thu TB/bill, quà, số người và % mỗi ca. Target doanh thu và tổng bill tính lại ngay. Bấm **Lưu cấu hình** để áp dụng.
+Phần **Target tháng** và **Phân bổ theo ca** bên dưới cho sửa số phòng, vòng tua, doanh thu TB/bill, quà, số người và % mỗi ca. Target doanh thu và tổng bill tính lại ngay. Bấm **Lưu cấu hình** để áp dụng.
+
+- **Tổng bill** = vòng tua × số phòng × số ngày trong tháng. **Target doanh thu** = tổng bill × doanh thu TB/bill + quà. (Trong file Excel mẫu, số `24` trong ô B1/C2 chính là số phòng.)
+- **Số phòng chi nhánh** được nhớ theo cửa hàng: tháng mới tạo lấy số phòng lần lưu gần nhất. Khi nhập file Excel, số phòng được đọc ngược từ ô C2 của file.
+- Bảng ca: **Thêm ca** (gõ giờ ca, ví dụ `10-20`), **Xoá** ca, và chọn KH TBB **Nhập** tay hay **Tự tính** (như ô G10/G11 của file).
 
 ### Bước 2. Ca & sơ đồ cây
 
@@ -37,6 +41,7 @@ Phần **Target tháng** và **Phân bổ theo ca** bên dưới cho sửa vòng
 
 - Chọn Quản lý, trưởng ca, và nhân viên cho từng vị trí PV.
 - **Thêm vị trí** / **Xoá** để đổi số người trong ca; đổi ca của vị trí bằng ô PV.
+- **Thêm nhóm ca (trưởng ca)** / **Xoá nhóm**: không cố định 3 ca. Đặt tên nhóm (ví dụ "Ca chiều") và chọn cách tính bill: *Bill theo KH TBB của ca* (như ca sáng) hoặc *Chia bill còn lại* (như ca tối, ca khuya).
 - %dt, bill tháng, %bill của từng người tính lại ngay khi đổi. Bấm **Lưu sơ đồ** để áp dụng, **Hoàn tác** để bỏ.
 
 ### Bước 3. Tạo & duyệt KPI

@@ -1,13 +1,24 @@
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
-/// Manual inputs of `So do`: D1 (month), B2 (vòng tua), B3 (Tbb), B4 (quà).
+/// Manual inputs of `So do`: D1 (month), B2 (vòng tua), B3 (Tbb), B4 (quà), and the store's
+/// room count (the literal `24` in B1/C2 of the template).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MonthlyParams {
     pub month: NaiveDate,
+    /// Lượt khách mỗi phòng mỗi ngày.
     pub vong_tua: f64,
     pub tbb: f64,
     pub qua: f64,
+    /// Số phòng của chi nhánh.
+    #[serde(default = "default_rooms")]
+    pub rooms: f64,
+}
+
+/// Room count of the template store (`24` in `So do`!B1/C2).
+pub const DEFAULT_ROOMS: f64 = 24.0;
+fn default_rooms() -> f64 {
+    DEFAULT_ROOMS
 }
 
 /// One row of the shift table `So do`!A7:G11.
@@ -40,7 +51,11 @@ pub struct Slot {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Team {
+    /// Bill rule: `Morning` = bill from the shift's TBB; others share the bills left after morning teams.
     pub kind: TeamKind,
+    /// Display name ("Ca sáng", "Ca chiều"...); empty = default name of `kind`.
+    #[serde(default)]
+    pub name: String,
     /// Trưởng ca (GIÁM SÁT) employee code.
     pub leader: Option<String>,
     pub members: Vec<Slot>,

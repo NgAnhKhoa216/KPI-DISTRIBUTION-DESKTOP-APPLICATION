@@ -35,6 +35,7 @@ pub fn so_do_input() -> (MonthlyParams, Vec<ShiftConfig>, Tree) {
         vong_tua: f(&s["vong_tua"]),
         tbb: f(&s["tbb"]),
         qua: f(&s["qua"]),
+        rooms: DEFAULT_ROOMS,
     };
     let shifts = s["shifts"]
         .as_object()
@@ -62,6 +63,7 @@ pub fn so_do_input() -> (MonthlyParams, Vec<ShiftConfig>, Tree) {
                     "Ca tối" => TeamKind::Evening,
                     _ => TeamKind::Night,
                 },
+                name: section.to_string(),
                 leader: name,
                 members: vec![],
             }),

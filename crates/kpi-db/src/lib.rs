@@ -107,7 +107,7 @@ pub async fn create_period(pool: &PgPool, store_id: i64, p: &MonthlyParams) -> R
         .fetch_one(&mut *tx)
         .await?;
     sqlx::query(
-        "insert into monthly_store_targets (period_id, vong_tua, tbb, qua, revenue_target, monthly_bills) values ($1, $2, $3, $4, $5, $6)",
+        "insert into monthly_store_targets (period_id, vong_tua, tbb, qua, revenue_target, monthly_bills, rooms) values ($1, $2, $3, $4, $5, $6, $7)",
     )
     .bind(id)
     .bind(p.vong_tua)
@@ -115,10 +115,22 @@ pub async fn create_period(pool: &PgPool, store_id: i64, p: &MonthlyParams) -> R
     .bind(p.qua)
     .bind(t.revenue)
     .bind(t.bills)
+    .bind(p.rooms)
     .execute(&mut *tx)
     .await?;
+    remember_rooms(&mut tx, id, p.rooms).await?;
     tx.commit().await?;
     Ok(id)
+}
+
+/// The store's room count follows the last month saved, so new months start from it.
+pub(crate) async fn remember_rooms(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, period_id: i64, rooms: f64) -> Result<()> {
+    sqlx::query("update stores set rooms = $2 where id = (select store_id from monthly_kpi_periods where id = $1)")
+        .bind(period_id)
+        .bind(rooms)
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
 }
 
 /// Replaces the period's shift table (So do!A7:G11).
@@ -129,6 +141,11 @@ pub async fn set_shift_configs(pool: &PgPool, period_id: i64, shifts: &[ShiftCon
         .execute(&mut *tx)
         .await?;
     for s in shifts {
+        // a shift added in the app (e.g. "10-20") joins the catalogue after the built-in ones
+        sqlx::query("insert into shifts (code, label, sort_order) values ($1, 'Ca ' || $1, 100) on conflict (code) do nothing")
+            .bind(&s.code)
+            .execute(&mut *tx)
+            .await?;
         let n = sqlx::query(
             "insert into period_shift_configs (period_id, shift_id, headcount, pct, tbb)
              select $1, id, $3, $4, $5 from shifts where code = $2",
@@ -157,8 +174,8 @@ pub async fn set_tree(pool: &PgPool, period_id: i64, tree: &Tree) -> Result<()> 
         .execute(&mut *tx)
         .await?;
     // (team_kind, team_order, position, slot_order, shift code, employee code)
-    type Row<'a> = (&'a str, i32, &'a str, i32, Option<&'a str>, Option<&'a str>);
-    let mut rows: Vec<Row> = vec![("MANAGER", 0, "MANAGER", 0, None, tree.manager.as_deref())];
+    type Row<'a> = (&'a str, i32, &'a str, i32, Option<&'a str>, Option<&'a str>, Option<&'a str>);
+    let mut rows: Vec<Row> = vec![("MANAGER", 0, "MANAGER", 0, None, tree.manager.as_deref(), None)];
     for (ti, team) in tree.teams.iter().enumerate() {
         let kind = match team.kind {
             TeamKind::Morning => "MORNING",
@@ -166,12 +183,13 @@ pub async fn set_tree(pool: &PgPool, period_id: i64, tree: &Tree) -> Result<()> 
             TeamKind::Night => "NIGHT",
         };
         let to = ti as i32 + 1;
-        rows.push((kind, to, "LEADER", 0, None, team.leader.as_deref()));
+        let name = Some(team.name.as_str()).filter(|n| !n.trim().is_empty());
+        rows.push((kind, to, "LEADER", 0, None, team.leader.as_deref(), name));
         for (si, slot) in team.members.iter().enumerate() {
-            rows.push((kind, to, "MEMBER", si as i32 + 1, Some(&slot.shift), slot.employee.as_deref()));
+            rows.push((kind, to, "MEMBER", si as i32 + 1, Some(&slot.shift), slot.employee.as_deref(), None));
         }
     }
-    for (kind, team_order, position, slot_order, shift, code) in rows {
+    for (kind, team_order, position, slot_order, shift, code, team_name) in rows {
         let employee_id: Option<i64> = match code {
             None => None,
             Some(c) => Some(
@@ -187,8 +205,8 @@ pub async fn set_tree(pool: &PgPool, period_id: i64, tree: &Tree) -> Result<()> 
             ),
         };
         sqlx::query(
-            "insert into employee_shift_assignments (period_id, team_kind, team_order, position, slot_order, shift_id, employee_id)
-             values ($1, $2, $3, $4, $5, (select id from shifts where code = $6), $7)",
+            "insert into employee_shift_assignments (period_id, team_kind, team_order, position, slot_order, shift_id, employee_id, team_name)
+             values ($1, $2, $3, $4, $5, (select id from shifts where code = $6), $7, $8)",
         )
         .bind(period_id)
         .bind(kind)
@@ -197,6 +215,7 @@ pub async fn set_tree(pool: &PgPool, period_id: i64, tree: &Tree) -> Result<()> 
         .bind(slot_order)
         .bind(shift)
         .bind(employee_id)
+        .bind(team_name)
         .execute(&mut *tx)
         .await?;
     }
@@ -297,7 +316,7 @@ pub struct PeriodInputs {
 
 pub async fn load_inputs(pool: &PgPool, period_id: i64) -> Result<PeriodInputs> {
     let r = sqlx::query(
-        "select p.month, t.vong_tua, t.tbb, t.qua from monthly_kpi_periods p
+        "select p.month, t.vong_tua, t.tbb, t.qua, coalesce(t.rooms, 24) from monthly_kpi_periods p
          join monthly_store_targets t on t.period_id = p.id where p.id = $1",
     )
     .bind(period_id)
@@ -309,6 +328,7 @@ pub async fn load_inputs(pool: &PgPool, period_id: i64) -> Result<PeriodInputs> 
         vong_tua: r.get(1),
         tbb: r.get(2),
         qua: r.get(3),
+        rooms: r.get(4),
     };
 
     let shifts = sqlx::query(
@@ -332,7 +352,7 @@ pub async fn load_inputs(pool: &PgPool, period_id: i64) -> Result<PeriodInputs> 
         teams: vec![],
     };
     for r in sqlx::query(
-        "select a.team_kind, a.position, s.code, e.code from employee_shift_assignments a
+        "select a.team_kind, a.position, s.code, e.code, coalesce(a.team_name, '') from employee_shift_assignments a
          left join shifts s on s.id = a.shift_id left join employees e on e.id = a.employee_id
          where a.period_id = $1 order by a.team_order, a.slot_order",
     )
@@ -349,6 +369,7 @@ pub async fn load_inputs(pool: &PgPool, period_id: i64) -> Result<PeriodInputs> 
                     "EVENING" => TeamKind::Evening,
                     _ => TeamKind::Night,
                 },
+                name: r.get(4),
                 leader: code,
                 members: vec![],
             }),
