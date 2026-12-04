@@ -6,15 +6,22 @@ use crate::views::*;
 use chrono::{Datelike, NaiveDate};
 use kpi_db as db;
 use kpi_engine::*;
+use postgresql_embedded::PostgreSQL;
 use serde::Serialize;
 use sqlx::postgres::PgPoolOptions;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tauri::{AppHandle, Manager, State};
-use tokio::sync::RwLock;
+use tokio::sync::{Mutex, RwLock};
 
 #[derive(Default)]
 pub struct AppState {
-    pub pool: RwLock<Option<db::Pool>>,
+    /// Held for writing while the app connects at start, so commands wait instead of failing.
+    pub pool: Arc<RwLock<Option<db::Pool>>>,
+    /// The built-in server, when it is the one in use.
+    pub embedded: Mutex<Option<PostgreSQL>>,
+    /// Why the last connection attempt failed, shown in Cài đặt.
+    pub error: Mutex<Option<String>>,
 }
 
 type Res<T> = Result<T, String>;
@@ -56,8 +63,11 @@ pub async fn connect(url: &str) -> Res<db::Pool> {
 
 #[derive(Serialize)]
 pub struct Settings {
+    /// Empty = built-in database.
     pub database_url: String,
     pub connected: bool,
+    pub error: Option<String>,
+    pub data_dir: String,
     pub config_path: String,
     pub log_dir: String,
 }
@@ -68,17 +78,51 @@ pub async fn get_settings(app: AppHandle, st: State<'_, AppState>) -> Res<Settin
     Ok(Settings {
         database_url: config::load(&dir).database_url,
         connected: st.pool.read().await.is_some(),
+        error: st.error.lock().await.clone(),
+        data_dir: app.path().app_local_data_dir().map_err(s)?.display().to_string(),
         config_path: config::path(&dir).display().to_string(),
         log_dir: app.path().app_log_dir().map_err(s)?.display().to_string(),
     })
 }
 
+/// Connects to `database_url`, or to the built-in server when it is empty (started if needed).
+pub async fn open(app: &AppHandle, st: &AppState, database_url: &str) -> Res<db::Pool> {
+    let mut embedded = st.embedded.lock().await;
+    let url = if database_url.is_empty() {
+        match embedded.as_ref() {
+            Some(pg) => pg.settings().url(crate::embedded::DATABASE),
+            None => {
+                let dir = app.path().app_local_data_dir().map_err(s)?;
+                let (pg, url) = crate::embedded::start(&dir).await.map_err(s)?;
+                log::info!("built-in PostgreSQL started on port {}", pg.settings().port);
+                *embedded = Some(pg);
+                url
+            }
+        }
+    } else {
+        database_url.to_string()
+    };
+    let res = connect(&url).await;
+    *st.error.lock().await = res.as_ref().err().cloned();
+    if res.is_ok() && !database_url.is_empty() {
+        // switched to an external server: the built-in one is no longer needed
+        if let Some(pg) = embedded.take() {
+            pg.stop().await.ok();
+        }
+    }
+    res
+}
+
 /// Saves only after a successful connection, so a typo never replaces a working setting.
+/// An empty URL selects the built-in database.
 #[tauri::command]
 pub async fn save_settings(app: AppHandle, st: State<'_, AppState>, database_url: String) -> Res<()> {
-    let p = connect(&database_url).await?;
+    let database_url = database_url.trim().to_string();
+    let p = open(&app, &st, &database_url).await?;
     config::save(&config_dir(&app)?, &AppConfig { database_url }).map_err(s)?;
-    *st.pool.write().await = Some(p);
+    if let Some(old) = st.pool.write().await.replace(p) {
+        old.close().await;
+    }
     Ok(())
 }
 

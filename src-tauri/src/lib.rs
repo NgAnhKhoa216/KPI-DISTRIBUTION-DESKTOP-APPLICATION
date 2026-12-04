@@ -3,10 +3,11 @@
 
 mod commands;
 mod config;
+mod embedded;
 mod views;
 
 use commands::AppState;
-use tauri::Manager;
+use tauri::{Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -15,6 +16,9 @@ pub fn run() {
             // %LOCALAPPDATA%\vn.icool.chiakpi\logs\Chia KPI.log, rotated at 5 MB
             tauri_plugin_log::Builder::new()
                 .level(log::LevelFilter::Info)
+                .level_for("tracing", log::LevelFilter::Warn)
+                .level_for("postgresql_embedded", log::LevelFilter::Warn)
+                .level_for("sqlx", log::LevelFilter::Warn)
                 .max_file_size(5_000_000)
                 .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(5))
                 .build(),
@@ -24,17 +28,21 @@ pub fn run() {
         .setup(|app| {
             log::info!("Chia KPI {} started", app.package_info().version);
             std::panic::set_hook(Box::new(|p| log::error!("panic: {p}")));
-            // connect with the saved settings; if it fails the UI opens Cài đặt
+            // connect with the saved settings (built-in database when none); commands wait for it
             let handle = app.handle().clone();
+            let guard = handle
+                .state::<AppState>()
+                .pool
+                .clone()
+                .try_write_owned()
+                .expect("pool free at start");
             tauri::async_runtime::spawn(async move {
-                let Ok(dir) = handle.path().app_config_dir() else { return };
-                let url = config::load(&dir).database_url;
-                if url.is_empty() {
-                    return;
-                }
-                if let Ok(pool) = commands::connect(&url).await {
-                    *handle.state::<AppState>().pool.write().await = Some(pool);
-                }
+                let mut guard = guard;
+                let url = match handle.path().app_config_dir() {
+                    Ok(dir) => config::load(&dir).database_url,
+                    Err(_) => String::new(),
+                };
+                *guard = commands::open(&handle, &handle.state::<AppState>(), &url).await.ok();
             });
             Ok(())
         })
@@ -64,6 +72,19 @@ pub fn run() {
             commands::backup_db,
             commands::restore_db,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Chia KPI");
+        .build(tauri::generate_context!())
+        .expect("error while building Chia KPI")
+        .run(|handle, event| {
+            if let RunEvent::Exit = event {
+                let st = handle.state::<AppState>();
+                tauri::async_runtime::block_on(async {
+                    if let Some(pg) = st.embedded.lock().await.take() {
+                        match pg.stop().await {
+                            Ok(()) => log::info!("built-in PostgreSQL stopped"),
+                            Err(e) => log::error!("stopping built-in PostgreSQL: {e}"),
+                        }
+                    }
+                });
+            }
+        });
 }

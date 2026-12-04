@@ -23,5 +23,11 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 tauri-plugin-log = "2"
 log = "0.4"
+postgresql_embedded = { version = "0.22", default-features = false, features = ["tokio", "theseus", "tls-rustls-ring"] }
 tokio = { version = "1", features = ["sync"] }
 sqlx = { version = "0.8", default-features = false, features = ["postgres", "runtime-tokio"] }
+
+[features]
+# Release builds: put the PostgreSQL binaries inside the app (downloaded at build time).
+# Without it, the first start downloads them from GitHub.
+bundled-postgres = ["postgresql_embedded/bundled"]

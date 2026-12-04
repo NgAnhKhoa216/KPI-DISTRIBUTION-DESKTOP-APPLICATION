@@ -27,10 +27,10 @@ npx tauri dev                           # trong thư mục ui: mở ứng dụng
 cargo test -p kpi-excel -p kpi-app      # import/export Excel, view của app
 ```
 
-Lần đầu mở: vào **Cài đặt**, nhập chuỗi kết nối PostgreSQL; migration chạy tự động. Sau đó **Cấu hình tháng → Import workbook**. Chi tiết: `docs/phase3/UI.md`.
+Lần đầu mở: dùng CSDL tích hợp (bản dev tải PostgreSQL từ GitHub lần đầu), hoặc vào **Cài đặt** nhập chuỗi kết nối PostgreSQL riêng; migration chạy tự động. Sau đó **Cấu hình tháng → Import workbook**. Chi tiết: `docs/phase3/UI.md`.
 
 ## Cài đặt và đóng gói Windows (Phase 4)
 
-Người dùng chỉ cần bộ cài `Chia KPI_<version>_x64-setup.exe` (hoặc `.msi`) và một PostgreSQL; không cần Node hay Rust. Bộ cài được GitHub Actions build tự động (`.github/workflows/build.yml`, artifact `chia-kpi-windows-installer`), kèm test cài đặt và mở cửa sổ thật trên Windows.
+Người dùng chỉ cần bộ cài `Chia.KPI_<version>_x64-setup.exe` (hoặc `.msi`): PostgreSQL đã nằm sẵn trong ứng dụng (CSDL tích hợp), không cần cài PostgreSQL, Node hay Rust. Vẫn có thể chọn PostgreSQL riêng trong Cài đặt. Bộ cài được GitHub Actions build tự động (`.github/workflows/build.yml`, artifact `chia-kpi-windows-installer`), kèm test cài đặt và mở cửa sổ thật trên Windows.
 
 Cài đặt, file cấu hình, log, sao lưu/khôi phục, migration và cách build: `docs/phase4/BUILD.md`.

@@ -108,7 +108,15 @@ export type WorkbookPreview = {
 export type ImportResult = { import_id: number; status: "OK" | "WARNING" | "FAILED"; warnings: unknown[] };
 export type MonthImport = { store_id: number; period_id: number; created_period: boolean; employees: number; daily: ImportResult };
 export type GenerateResult = { id: number; version: number; rows: number; warnings: string[] };
-export type Settings = { database_url: string; connected: boolean; config_path: string; log_dir: string };
+export type Settings = {
+  /** empty = built-in database */
+  database_url: string;
+  connected: boolean;
+  error: string | null;
+  data_dir: string;
+  config_path: string;
+  log_dir: string;
+};
 export type ExportKind = "template" | "employee" | "summary";
 
 export const api = {

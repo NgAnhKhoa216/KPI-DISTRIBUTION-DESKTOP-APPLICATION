@@ -48,50 +48,53 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: npm ci
         working-directory: ui
-      - name: Build installers (NSIS .exe + MSI)
-        run: ui/node_modules/.bin/tauri build
+      - name: Build installers (NSIS .exe + MSI) with built-in PostgreSQL
+        run: ui/node_modules/.bin/tauri build --features bundled-postgres
+        env:
+          POSTGRESQL_VERSION: "=16" # latest 16.x; same major keeps existing data folders usable
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # PostgreSQL binaries are fetched from GitHub at build time
 
-      # Smoke test: install silently, point the app at the runner's PostgreSQL, open the real window,
-      # then check the window, the automatic migration and the log file.
+      # Smoke test as a new user would: no config, no PostgreSQL installed. Install silently, open the
+      # real window, wait for the built-in database to start and migrate, then close the window and
+      # check that the database server stopped with it.
       - name: Install and run the app
         shell: pwsh
         run: |
-          $svc = Get-Service -Name postgresql*
-          Set-Service $svc -StartupType Manual
-          $svc | Start-Service
-          & "$env:PGBIN\psql" -U postgres -c "create database kpi_smoke"
-          $cfg = "$env:APPDATA\vn.icool.chiakpi"
-          New-Item -ItemType Directory -Force $cfg | Out-Null
-          '{"database_url":"postgres://postgres:root@localhost:5432/kpi_smoke"}' | Set-Content "$cfg\config.json" -Encoding utf8NoBOM
-
+          Get-Service -Name postgresql* | Stop-Service -ErrorAction SilentlyContinue
           $setup = Get-ChildItem target\release\bundle\nsis\*-setup.exe | Select-Object -First 1
+          Write-Host "Installer: $($setup.Name) $([math]::Round($setup.Length / 1MB, 1)) MB"
           Start-Process $setup.FullName -ArgumentList "/S" -Wait
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Chia KPI\*.exe" | Where-Object Name -notmatch "uninstall" | Select-Object -First 1
           Write-Host "Installed: $($exe.FullName)"
           $p = Start-Process $exe.FullName -PassThru
-          Start-Sleep -Seconds 20
+          $log = "$env:LOCALAPPDATA\vn.icool.chiakpi\logs\Chia KPI.log"
+          $ok = $false
+          for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
+            Start-Sleep -Seconds 2
+            $ok = (Test-Path $log) -and (Select-String -Path $log -Pattern "migrations up to date" -Quiet)
+          }
+          New-Item -ItemType Directory -Force smoke | Out-Null
+          if (Test-Path $log) { Get-Content $log }
+          if (-not $ok) { throw "Built-in database did not start" }
           $p.Refresh()
           if ($p.HasExited) { throw "App exited with code $($p.ExitCode)" }
           Write-Host "Window title: $($p.MainWindowTitle)"
           if ($p.MainWindowTitle -ne "Chia KPI nhân viên") { throw "Main window not found" }
+          if (-not (Get-Process postgres -ErrorAction SilentlyContinue)) { throw "postgres.exe not running" }
 
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
           [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-          New-Item -ItemType Directory -Force smoke | Out-Null
           $bmp.Save("$PWD\smoke\window.png")
 
-          $v = & "$env:PGBIN\psql" -U postgres -d kpi_smoke -tAc "select count(*) from _sqlx_migrations where success"
-          Write-Host "Migrations applied: $v"
-          if ([int]$v -lt 1) { throw "Migrations did not run" }
-          $log = Get-ChildItem "$env:LOCALAPPDATA\vn.icool.chiakpi\logs\*.log" | Select-Object -First 1
-          Copy-Item $log.FullName smoke\
-          Get-Content $log.FullName
-          Stop-Process -Id $p.Id
-        env:
-          PGUSER: postgres
-          PGPASSWORD: root
+          $p.CloseMainWindow() | Out-Null
+          if (-not $p.WaitForExit(30000)) { throw "App did not close" }
+          Start-Sleep -Seconds 3
+          Copy-Item $log smoke\
+          Get-Content $log -Tail 3
+          if (Get-Process postgres -ErrorAction SilentlyContinue) { throw "postgres.exe still running after the app closed" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\vn.icool.chiakpi\pgdata\PG_VERSION")) { throw "No data folder" }
 
       - uses: actions/upload-artifact@v4
         with:
