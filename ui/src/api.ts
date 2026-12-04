@@ -139,6 +139,7 @@ export const api = {
   setEmployeeActive: (id: number, active: boolean) => invoke<void>("set_employee_active", { id, active }),
   listPeriods: (storeId: number) => invoke<PeriodRow[]>("list_periods", { storeId }),
   createPeriod: (storeId: number, params: MonthlyParams) => invoke<number>("create_period", { storeId, params }),
+  copyPeriodSetup: (fromPeriodId: number, toPeriodId: number) => invoke<void>("copy_period_setup", { fromPeriodId, toPeriodId }),
   getPeriod: (storeId: number, periodId: number) => invoke<PeriodView>("get_period", { storeId, periodId }),
   previewAllocation: (params: MonthlyParams, shifts: ShiftConfig[], tree: Tree) =>
     invoke<AllocationView>("preview_allocation", { params, shifts, tree }),
