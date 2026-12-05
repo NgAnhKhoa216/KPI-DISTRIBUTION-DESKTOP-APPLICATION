@@ -14,6 +14,10 @@ export type Slot = { shift: string; employee: string | null };
 export type Team = { kind: TeamKind; name: string; leader: string | null; members: Slot[] };
 export type Tree = { manager: string | null; teams: Team[] };
 
+/** Nhân viên nghỉ: from `start` to `end` the KPI of `from` goes to `to`. */
+export type LeaveTransfer = { from: string; to: string; start: string; end: string };
+export type Transfers = { rows: (LeaveTransfer & { id: number })[]; deadline: string; locked: boolean };
+
 export type PeriodRow = MonthlyParams & {
   id: number;
   store_id: number;
@@ -131,7 +135,7 @@ export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (databaseUrl: string) => invoke<void>("save_settings", { databaseUrl }),
   listStores: () => invoke<Store[]>("list_stores"),
-  createStore: (code: string, name: string) => invoke<number>("create_store", { code, name }),
+  createStore: (code: string, name: string, rooms: number) => invoke<number>("create_store", { code, name, rooms }),
   listRoles: () => invoke<Role[]>("list_roles"),
   createRole: (name: string) => invoke<number>("create_role", { name }),
   listEmployees: (storeId: number) => invoke<EmployeeRow[]>("list_employees", { storeId }),
@@ -139,6 +143,9 @@ export const api = {
   setEmployeeActive: (id: number, active: boolean) => invoke<void>("set_employee_active", { id, active }),
   listPeriods: (storeId: number) => invoke<PeriodRow[]>("list_periods", { storeId }),
   createPeriod: (storeId: number, params: MonthlyParams) => invoke<number>("create_period", { storeId, params }),
+  listTransfers: (periodId: number, month: string) => invoke<Transfers>("list_transfers", { periodId, month }),
+  addTransfer: (periodId: number, transfer: LeaveTransfer) => invoke<number>("add_transfer", { periodId, transfer }),
+  deleteTransfer: (id: number) => invoke<void>("delete_transfer", { id }),
   copyPeriodSetup: (fromPeriodId: number, toPeriodId: number) => invoke<void>("copy_period_setup", { fromPeriodId, toPeriodId }),
   getPeriod: (storeId: number, periodId: number) => invoke<PeriodView>("get_period", { storeId, periodId }),
   previewAllocation: (params: MonthlyParams, shifts: ShiftConfig[], tree: Tree) =>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AppProvider, useApp } from "./app-context";
-import { Select, Spinner } from "./components/ui";
+import { api } from "./api";
+import { Button, Input, Select, Spinner } from "./components/ui";
 import { monthLabel } from "./format";
 import Dashboard from "./pages/Dashboard";
 import Employees from "./pages/Employees";
@@ -11,7 +12,15 @@ import Review from "./pages/Review";
 import ExportCenter from "./pages/ExportCenter";
 import SettingsPage from "./pages/Settings";
 
-export type PageId = "dashboard" | "employees" | "shifts" | "monthly" | "daily" | "review" | "export" | "settings";
+export type PageId =
+  | "dashboard"
+  | "employees"
+  | "shifts"
+  | "monthly"
+  | "daily"
+  | "review"
+  | "export"
+  | "settings";
 
 /** Steps 1-4 are the monthly routine, in order; the rest is looked at or changed when needed. */
 const NAV: { id: PageId; label: string; step?: number; group: string }[] = [
@@ -40,21 +49,32 @@ function Shell() {
 
   return (
     <div className="flex h-full">
-      <nav className="flex w-60 shrink-0 flex-col bg-ink text-white/85" aria-label="Điều hướng chính">
+      <nav
+        className="flex w-60 shrink-0 flex-col bg-ink text-white/85"
+        aria-label="Điều hướng chính"
+      >
         <div className="px-5 pt-5 pb-4">
           <div className="text-[15px] font-semibold text-white">Chia KPI</div>
-          <div className="text-[12px] text-white/60">KPI nhân viên theo ngày</div>
+          <div className="text-[12px] text-white/60">
+            KPI nhân viên theo ngày
+          </div>
         </div>
         {[...new Set(NAV.map((n) => n.group))].map((g) => (
           <div key={g} className="mb-2">
-            {g && <div className="px-5 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-white/45 uppercase">{g}</div>}
+            {g && (
+              <div className="px-5 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-white/45 uppercase">
+                {g}
+              </div>
+            )}
             {NAV.filter((n) => n.group === g).map((n) => (
               <button
                 key={n.id}
                 onClick={() => setPage(n.id)}
                 aria-current={current === n.id ? "page" : undefined}
                 className={`flex w-full items-center gap-2.5 border-l-[3px] px-5 py-2 text-left ${
-                  current === n.id ? "border-gold bg-white/10 font-semibold text-white" : "border-transparent hover:bg-white/5"
+                  current === n.id
+                    ? "border-gold bg-white/10 font-semibold text-white"
+                    : "border-transparent hover:bg-white/5"
                 }`}
               >
                 <span
@@ -69,7 +89,11 @@ function Shell() {
           </div>
         ))}
         <div className="mt-auto px-5 py-4 text-[11px] text-white/55">
-          {app.connected ? "● Đã kết nối CSDL" : app.connected === false ? "○ Chưa kết nối CSDL" : "Đang kết nối…"}
+          {app.connected
+            ? "● Đã kết nối CSDL"
+            : app.connected === false
+              ? "○ Chưa kết nối CSDL"
+              : "Đang kết nối…"}
         </div>
       </nav>
 
@@ -90,6 +114,7 @@ function Shell() {
               </option>
             ))}
           </Select>
+          <NewStore />
           <span className="ml-3 text-muted">Kỳ KPI</span>
           <Select
             aria-label="Chọn tháng"
@@ -118,6 +143,82 @@ function Shell() {
           {current === "settings" && <SettingsPage />}
         </main>
       </div>
+    </div>
+  );
+}
+
+/** "+ Chi nhánh": creates a store (mã, tên, số phòng) and selects it. */
+function NewStore() {
+  const app = useApp();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ code: "", name: "", rooms: "24" });
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    try {
+      const id = await api.createStore(f.code, f.name, Number(f.rooms));
+      app.toast(`Đã thêm chi nhánh ${f.name.trim()}.`);
+      setOpen(false);
+      setF({ code: "", name: "", rooms: "24" });
+      await app.reload({ storeId: id });
+    } catch (e) {
+      app.fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="relative">
+      <Button
+        variant="ghost"
+        onClick={() => setOpen(!open)}
+        disabled={!app.connected}
+      >
+        + Chi nhánh
+      </Button>
+      {open && (
+        <form
+          className="absolute left-0 top-10 z-20 grid w-80 gap-2 rounded border border-line bg-white p-3 shadow-lg"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          <div className="font-semibold">Thêm chi nhánh</div>
+          <Input
+            required
+            placeholder="Mã chi nhánh (VD 8)"
+            value={f.code}
+            onChange={(e) => setF({ ...f, code: e.target.value })}
+          />
+          <Input
+            required
+            placeholder="Tên chi nhánh"
+            value={f.name}
+            onChange={(e) => setF({ ...f, name: e.target.value })}
+          />
+          <label className="flex items-center gap-2 text-muted">
+            Số phòng
+            <Input
+              required
+              type="number"
+              min={1}
+              step={1}
+              value={f.rooms}
+              onChange={(e) => setF({ ...f, rooms: e.target.value })}
+              className="w-24"
+            />
+          </label>
+          <div className="flex gap-2">
+            <Button variant="primary" type="submit" busy={busy}>
+              Thêm
+            </Button>
+            <Button type="button" onClick={() => setOpen(false)}>
+              Huỷ
+            </Button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

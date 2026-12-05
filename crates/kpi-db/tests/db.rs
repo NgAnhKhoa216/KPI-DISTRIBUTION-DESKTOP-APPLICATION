@@ -14,7 +14,7 @@ use std::collections::HashMap;
 async fn seed(pool: &PgPool) -> i64 {
     let (params, shifts, tree) = so_do_input();
     let emps = employees();
-    let store = create_store(pool, &emps[0].store_code, &emps[0].store_name).await.unwrap();
+    let store = create_store(pool, &emps[0].store_code, &emps[0].store_name, 24.0).await.unwrap();
     for e in &emps {
         create_employee(pool, store, e).await.unwrap();
     }
@@ -290,7 +290,7 @@ async fn backup_restore_round_trip(pool: PgPool) {
     let tables = |f: &str| serde_json::from_str::<serde_json::Value>(f).unwrap()["tables"].clone();
 
     // changes after the backup are rolled back by restore
-    create_store(&pool, "99", "Cửa hàng tạm").await.unwrap();
+    create_store(&pool, "99", "Cửa hàng tạm", 24.0).await.unwrap();
     restore(&pool, &file).await.unwrap();
     assert_eq!(tables(&backup(&pool).await.unwrap()), tables(&file));
     assert_eq!(
@@ -305,7 +305,7 @@ async fn backup_restore_round_trip(pool: PgPool) {
     assert_eq!(manager.kpi.get(Metric::BillCount), 55.0, "QUẢN LÝ = 100% store target");
 
     let max_store: i64 = sqlx::query_scalar("select max(id) from stores").fetch_one(&pool).await.unwrap();
-    assert!(create_store(&pool, "98", "Mới").await.unwrap() > max_store);
+    assert!(create_store(&pool, "98", "Mới", 24.0).await.unwrap() > max_store);
 
     for bad in ["not json", r#"{"format":"x"}"#] {
         assert!(restore(&pool, bad).await.is_err());
@@ -403,4 +403,47 @@ async fn rooms_custom_teams_and_shifts_round_trip(pool: PgPool) {
     assert_eq!(got.tree, inp.tree);
     let store = list_stores(&pool).await.unwrap();
     assert_eq!(store[0].rooms, 20.0, "the store remembers its room count");
+}
+
+/// Nhân viên nghỉ: a transfer saved before day 15 is applied by the next generation; from day 16
+/// the month's transfers can no longer be added or removed.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn leave_transfers_apply_and_lock_after_15th(pool: PgPool) {
+    let nov = seed(&pool).await;
+    let d = |s: &str| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap();
+    let t = LeaveTransfer {
+        from: "thinhnh".into(),
+        to: "linhln2885".into(),
+        start: d("2026-11-10"),
+        end: d("2026-11-30"),
+    };
+    let id = add_transfer(&pool, nov, &t, d("2026-11-15")).await.unwrap();
+    assert_eq!(list_transfers(&pool, nov).await.unwrap()[0].transfer, t);
+    let calc = generate(&pool, nov, None).await.unwrap();
+    assert!(calc.warnings.is_empty(), "{:?}", calc.warnings);
+    let row = |c: &str, day: &str| {
+        calc.rows
+            .iter()
+            .find(|r| r.employee_code.eq_ignore_ascii_case(c) && r.target_date == d(day))
+            .unwrap()
+            .kpi
+    };
+    assert_eq!(row("thinhnh", "2026-11-20").bill_count, 0.0);
+    assert!(row("thinhnh", "2026-11-09").bill_count > 0.0);
+
+    assert!(
+        add_transfer(&pool, nov, &t, d("2026-11-16")).await.is_err(),
+        "locked after the 15th"
+    );
+    assert!(delete_transfer(&pool, id, d("2026-11-16")).await.is_err());
+    let bad = LeaveTransfer {
+        end: d("2026-12-01"),
+        ..t.clone()
+    };
+    assert!(
+        add_transfer(&pool, nov, &bad, d("2026-11-01")).await.is_err(),
+        "dates must stay in the month"
+    );
+    delete_transfer(&pool, id, d("2026-11-15")).await.unwrap();
+    assert!(list_transfers(&pool, nov).await.unwrap().is_empty());
 }

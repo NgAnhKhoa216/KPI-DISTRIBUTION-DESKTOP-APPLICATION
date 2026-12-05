@@ -300,3 +300,49 @@ fn consistency_checks() {
     assert!(matches!(check_month_totals(&t, &fewer)[..], [Warning::BillTotalMismatch { .. }]));
     let _: HashMap<_, _> = alloc.by_code; // allocations are keyed by lower-case code
 }
+
+/// Nhân viên nghỉ: their KPI on the leave days moves to the replacement; other days and the
+/// manager are untouched, and the store total is preserved.
+#[test]
+fn leave_transfer_moves_kpi_to_replacement() {
+    let (_, alloc, days, emps) = november();
+    let before = generate_daily_kpis(&emps, &days, &alloc.by_code).rows;
+    let mut rows = before.clone();
+    let t = LeaveTransfer {
+        from: "THINHNH".into(),
+        to: "linhln2885".into(),
+        start: date("2026-11-10"),
+        end: date("2026-11-12"),
+    };
+    assert!(apply_leave_transfers(&mut rows, std::slice::from_ref(&t)).is_empty());
+    let get = |rs: &[DailyEmployeeKpi], c: &str, d: &str| {
+        rs.iter()
+            .find(|r| r.employee_code.eq_ignore_ascii_case(c) && r.target_date == date(d))
+            .unwrap()
+            .kpi
+    };
+    for m in Metric::ALL {
+        assert_eq!(get(&rows, "thinhnh", "2026-11-11").get(m), 0.0);
+        assert_eq!(
+            get(&rows, "linhln2885", "2026-11-11").get(m),
+            get(&before, "thinhnh", "2026-11-11").get(m) + get(&before, "linhln2885", "2026-11-11").get(m)
+        );
+        assert_eq!(
+            get(&rows, "thinhnh", "2026-11-13").get(m),
+            get(&before, "thinhnh", "2026-11-13").get(m)
+        );
+    }
+    let manager = before
+        .iter()
+        .find(|r| is_manager(&r.employee_role_name))
+        .unwrap()
+        .employee_code
+        .clone();
+    let bad = LeaveTransfer { from: manager, ..t };
+    assert_eq!(
+        apply_leave_transfers(&mut rows, &[bad]).len(),
+        1,
+        "the manager's 100% is never moved"
+    );
+    assert_eq!(transfer_deadline(date("2026-11-01")), date("2026-11-15"));
+}

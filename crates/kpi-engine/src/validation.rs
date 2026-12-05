@@ -18,6 +18,7 @@ pub enum Warning {
     TreeTotalNot100 { total: f64 },
     BillTotalMismatch { expected: f64, actual: f64 },
     RevenueTotalMismatch { expected: f64, actual: f64 },
+    TransferNotApplied { from: String, to: String },
 }
 
 impl fmt::Display for Warning {
@@ -34,6 +35,10 @@ impl fmt::Display for Warning {
             Warning::TreeTotalNot100 { total } => write!(f, "Tổng %dt sơ đồ cây = {:.6}%, phải là 100%", total * 100.0),
             Warning::BillTotalMismatch { expected, actual } => write!(f, "Tổng số bill ngày = {actual}, target tháng = {expected}"),
             Warning::RevenueTotalMismatch { expected, actual } => write!(f, "Tổng doanh thu ngày = {actual}, target tháng = {expected}"),
+            Warning::TransferNotApplied { from, to } => write!(
+                f,
+                "Không chuyển được KPI nghỉ từ {from} sang {to} (không có ngày nào có KPI của cả hai, hoặc có Quản lý)"
+            ),
         }
     }
 }

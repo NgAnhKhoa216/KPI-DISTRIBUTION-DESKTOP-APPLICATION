@@ -142,8 +142,12 @@ pub async fn list_stores(st: State<'_, AppState>) -> Res<Vec<db::StoreRow>> {
 }
 
 #[tauri::command]
-pub async fn create_store(st: State<'_, AppState>, code: String, name: String) -> Res<i64> {
-    db::create_store(&pool(&st).await?, code.trim(), name.trim()).await.map_err(s)
+pub async fn create_store(st: State<'_, AppState>, code: String, name: String, rooms: f64) -> Res<i64> {
+    let (code, name) = (code.trim(), name.trim());
+    if code.is_empty() || name.is_empty() || rooms.is_nan() || rooms <= 0.0 {
+        return Err("Cần mã, tên chi nhánh và số phòng > 0".into());
+    }
+    db::create_store(&pool(&st).await?, code, name, rooms).await.map_err(s)
 }
 
 #[tauri::command]
@@ -458,4 +462,37 @@ pub async fn restore_db(st: State<'_, AppState>, path: PathBuf) -> Res<()> {
     db::restore(&pool(&st).await?, &content).await.map_err(s)?;
     log::warn!("database restored from {}", path.display());
     Ok(())
+}
+
+#[derive(serde::Serialize)]
+pub struct Transfers {
+    rows: Vec<db::TransferRow>,
+    /// Last day the month's transfers can change (day 15).
+    deadline: chrono::NaiveDate,
+    locked: bool,
+}
+
+fn today() -> chrono::NaiveDate {
+    chrono::Local::now().date_naive()
+}
+
+#[tauri::command]
+pub async fn list_transfers(st: State<'_, AppState>, period_id: i64, month: chrono::NaiveDate) -> Res<Transfers> {
+    let rows = db::list_transfers(&pool(&st).await?, period_id).await.map_err(s)?;
+    let deadline = kpi_engine::transfer_deadline(month);
+    Ok(Transfers {
+        rows,
+        deadline,
+        locked: today() > deadline,
+    })
+}
+
+#[tauri::command]
+pub async fn add_transfer(st: State<'_, AppState>, period_id: i64, transfer: kpi_engine::LeaveTransfer) -> Res<i64> {
+    db::add_transfer(&pool(&st).await?, period_id, &transfer, today()).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn delete_transfer(st: State<'_, AppState>, id: i64) -> Res<()> {
+    db::delete_transfer(&pool(&st).await?, id, today()).await.map_err(s)
 }
