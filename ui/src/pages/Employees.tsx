@@ -1,8 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, isManagerRole, type EmployeeInput, type EmployeeRow, type Role } from "../api";
+import {
+  api,
+  isManagerRole,
+  type EmployeeInput,
+  type EmployeeRow,
+  type Role,
+} from "../api";
 import { useApp } from "../app-context";
 import { DataTable } from "../components/DataTable";
-import { Badge, Button, Empty, Field, Input, PageHeader, Panel, Select } from "../components/ui";
+import {
+  Badge,
+  Button,
+  Empty,
+  Field,
+  Input,
+  PageHeader,
+  Panel,
+  Select,
+} from "../components/ui";
 import { pct } from "../format";
 
 const blank: EmployeeInput = { code: "", name: "", sale: "", role: "PHỤC VỤ" };
@@ -11,7 +26,10 @@ export default function Employees() {
   const app = useApp();
   const [rows, setRows] = useState<EmployeeRow[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
-  const [edit, setEdit] = useState<{ id: number | null; v: EmployeeInput } | null>(null);
+  const [edit, setEdit] = useState<{
+    id: number | null;
+    v: EmployeeInput;
+  } | null>(null);
   const [newRole, setNewRole] = useState("");
   const [busy, setBusy] = useState(false);
   const storeId = app.store?.id;
@@ -19,7 +37,10 @@ export default function Employees() {
   const load = useCallback(async () => {
     if (!storeId) return;
     try {
-      const [e, r] = await Promise.all([api.listEmployees(storeId), api.listRoles()]);
+      const [e, r] = await Promise.all([
+        api.listEmployees(storeId),
+        api.listRoles(),
+      ]);
       setRows(e);
       setRoles(r);
     } catch (e) {
@@ -54,7 +75,8 @@ export default function Employees() {
         title: "Ngừng hoạt động nhân viên?",
         body: (
           <p>
-            {e.name} ({e.code}) sẽ không được tạo KPI ở các lần tạo sau. KPI đã duyệt không thay đổi.
+            {e.name} ({e.code}) sẽ không được tạo KPI ở các lần tạo sau. KPI đã
+            duyệt không thay đổi.
           </p>
         ),
         ok: "Ngừng hoạt động",
@@ -64,11 +86,55 @@ export default function Employees() {
       return;
     try {
       await api.setEmployeeActive(e.id, !e.active);
-      app.toast(e.active ? "Đã ngừng hoạt động nhân viên." : "Đã kích hoạt lại nhân viên.");
+      app.toast(
+        e.active
+          ? "Đã ngừng hoạt động nhân viên."
+          : "Đã kích hoạt lại nhân viên.",
+      );
       await load();
       await app.reload();
     } catch (err) {
       app.fail(err);
+    }
+  }
+
+  async function remove(e: EmployeeRow) {
+    const ok = await app.confirm({
+      title: `Xoá ${e.name}?`,
+      body: (
+        <p>
+          Xoá hẳn nhân viên {e.code}. Chỉ xoá được người chưa có trong sơ đồ cây
+          hay KPI nào; nếu đã có, hãy bấm Ngừng.
+        </p>
+      ),
+      ok: "Xoá",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api.deleteEmployee(e.id);
+      app.toast("Đã xoá nhân viên.");
+      await load();
+    } catch (err) {
+      app.fail(err);
+    }
+  }
+
+  async function removeRole(id: number, name: string) {
+    if (
+      !(await app.confirm({
+        title: `Xoá vai trò ${name}?`,
+        body: <p>Chỉ xoá được vai trò chưa có nhân viên nào.</p>,
+        ok: "Xoá",
+        danger: true,
+      }))
+    )
+      return;
+    try {
+      await api.deleteRole(id);
+      await load();
+    } catch (e) {
+      app.fail(e);
     }
   }
 
@@ -89,7 +155,10 @@ export default function Employees() {
         title="Nhân viên"
         description="Mã nhân viên phải khớp tên trong sơ đồ cây (không phân biệt hoa thường). Vai trò QUẢN LÝ luôn nhận 100% target ngày."
         actions={
-          <Button variant="primary" onClick={() => setEdit({ id: null, v: blank })}>
+          <Button
+            variant="primary"
+            onClick={() => setEdit({ id: null, v: blank })}
+          >
             Thêm nhân viên
           </Button>
         }
@@ -99,43 +168,116 @@ export default function Employees() {
           <DataTable
             rows={rows}
             rowKey={(r) => r.id}
-            rowClass={(r) => (!r.active ? "text-muted" : isManagerRole(r.role) ? "bg-gold-bg" : "")}
+            rowClass={(r) =>
+              !r.active
+                ? "text-muted"
+                : isManagerRole(r.role)
+                  ? "bg-gold-bg"
+                  : ""
+            }
             columns={[
-              { key: "code", header: "Mã nhân viên", cell: (r) => r.code, text: (r) => r.code },
-              { key: "name", header: "Tên nhân viên", cell: (r) => r.name, text: (r) => r.name },
-              { key: "sale", header: "Sale", cell: (r) => r.sale, text: (r) => r.sale },
-              { key: "role", header: "Nhóm", cell: (r) => r.role, text: (r) => r.role },
+              {
+                key: "code",
+                header: "Mã nhân viên",
+                cell: (r) => r.code,
+                text: (r) => r.code,
+              },
+              {
+                key: "name",
+                header: "Tên nhân viên",
+                cell: (r) => r.name,
+                text: (r) => r.name,
+              },
+              {
+                key: "sale",
+                header: "Sale",
+                cell: (r) => r.sale,
+                text: (r) => r.sale,
+              },
+              {
+                key: "role",
+                header: "Nhóm",
+                cell: (r) => r.role,
+                text: (r) => r.role,
+              },
               {
                 key: "place",
                 header: "Vị trí trong cây",
                 cell: (r) => {
                   const p = alloc?.placements[r.code.toLowerCase()];
-                  return p ? `${p.team}${p.leader ? " · trưởng ca" : p.shift ? ` · ${p.shift}` : ""}` : <span className="text-muted">Chưa xếp</span>;
+                  return p ? (
+                    `${p.team}${p.leader ? " · trưởng ca" : p.shift ? ` · ${p.shift}` : ""}`
+                  ) : (
+                    <span className="text-muted">Chưa xếp</span>
+                  );
                 },
               },
               {
                 key: "dt",
                 header: "%dt",
                 numeric: true,
-                cell: (r) => (isManagerRole(r.role) ? "100%" : pct(alloc?.allocations.find((a) => a.code === r.code.toLowerCase())?.dt_pct)),
+                cell: (r) =>
+                  isManagerRole(r.role)
+                    ? "100%"
+                    : pct(
+                        alloc?.allocations.find(
+                          (a) => a.code === r.code.toLowerCase(),
+                        )?.dt_pct,
+                      ),
               },
               {
                 key: "bill",
                 header: "%bill",
                 numeric: true,
-                cell: (r) => (isManagerRole(r.role) ? "100%" : pct(alloc?.allocations.find((a) => a.code === r.code.toLowerCase())?.bill_pct)),
+                cell: (r) =>
+                  isManagerRole(r.role)
+                    ? "100%"
+                    : pct(
+                        alloc?.allocations.find(
+                          (a) => a.code === r.code.toLowerCase(),
+                        )?.bill_pct,
+                      ),
               },
-              { key: "st", header: "Trạng thái", cell: (r) => (r.active ? <Badge tone="ok">Đang làm</Badge> : <Badge>Ngừng</Badge>) },
+              {
+                key: "st",
+                header: "Trạng thái",
+                cell: (r) =>
+                  r.active ? (
+                    <Badge tone="ok">Đang làm</Badge>
+                  ) : (
+                    <Badge>Ngừng</Badge>
+                  ),
+              },
               {
                 key: "act",
                 header: "",
                 cell: (r) => (
                   <div className="flex justify-end gap-1">
-                    <Button variant="ghost" onClick={() => setEdit({ id: r.id, v: { code: r.code, name: r.name, sale: r.sale, role: r.role } })}>
+                    <Button
+                      variant="ghost"
+                      onClick={() =>
+                        setEdit({
+                          id: r.id,
+                          v: {
+                            code: r.code,
+                            name: r.name,
+                            sale: r.sale,
+                            role: r.role,
+                          },
+                        })
+                      }
+                    >
                       Sửa
                     </Button>
                     <Button variant="ghost" onClick={() => toggle(r)}>
                       {r.active ? "Ngừng" : "Kích hoạt"}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="text-bad"
+                      onClick={() => remove(r)}
+                    >
+                      Xoá
                     </Button>
                   </div>
                 ),
@@ -155,16 +297,50 @@ export default function Employees() {
                 }}
               >
                 <Field label="Mã nhân viên">
-                  <Input required value={edit.v.code} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, code: e.target.value } })} />
+                  <Input
+                    required
+                    value={edit.v.code}
+                    onChange={(e) =>
+                      setEdit({
+                        ...edit,
+                        v: { ...edit.v, code: e.target.value },
+                      })
+                    }
+                  />
                 </Field>
                 <Field label="Tên nhân viên">
-                  <Input required value={edit.v.name} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, name: e.target.value } })} />
+                  <Input
+                    required
+                    value={edit.v.name}
+                    onChange={(e) =>
+                      setEdit({
+                        ...edit,
+                        v: { ...edit.v, name: e.target.value },
+                      })
+                    }
+                  />
                 </Field>
                 <Field label="Mã sale" hint="Giữ nguyên số 0 ở đầu, ví dụ 0150">
-                  <Input value={edit.v.sale} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, sale: e.target.value } })} />
+                  <Input
+                    value={edit.v.sale}
+                    onChange={(e) =>
+                      setEdit({
+                        ...edit,
+                        v: { ...edit.v, sale: e.target.value },
+                      })
+                    }
+                  />
                 </Field>
                 <Field label="Nhóm nhân viên">
-                  <Select value={edit.v.role} onChange={(e) => setEdit({ ...edit, v: { ...edit.v, role: e.target.value } })}>
+                  <Select
+                    value={edit.v.role}
+                    onChange={(e) =>
+                      setEdit({
+                        ...edit,
+                        v: { ...edit.v, role: e.target.value },
+                      })
+                    }
+                  >
                     {roles.map((r) => (
                       <option key={r.id}>{r.name}</option>
                     ))}
@@ -178,20 +354,40 @@ export default function Employees() {
                     Huỷ
                   </Button>
                 </div>
-                <p className="text-[12px] text-muted">Xếp ca và trưởng ca ở màn hình Ca & sơ đồ cây.</p>
+                <p className="text-[12px] text-muted">
+                  Xếp ca và trưởng ca ở màn hình Ca & sơ đồ cây.
+                </p>
               </form>
             </Panel>
           )}
           <Panel title="Vai trò">
             <ul className="divide-y divide-line">
               {roles.map((r) => (
-                <li key={r.id} className="px-4 py-1.5">
-                  {r.name} {isManagerRole(r.name) && <Badge tone="gold">100% target</Badge>}
+                <li key={r.id} className="flex items-center gap-2 px-4 py-1.5">
+                  {r.name}{" "}
+                  {isManagerRole(r.name) && (
+                    <Badge tone="gold">100% target</Badge>
+                  )}
+                  {!isManagerRole(r.name) && (
+                    <Button
+                      variant="ghost"
+                      className="ml-auto text-bad"
+                      onClick={() => removeRole(r.id, r.name)}
+                      aria-label={`Xoá vai trò ${r.name}`}
+                    >
+                      Xoá
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
             <div className="flex gap-2 border-t border-line p-3">
-              <Input placeholder="Vai trò mới" value={newRole} onChange={(e) => setNewRole(e.target.value)} className="flex-1" />
+              <Input
+                placeholder="Vai trò mới"
+                value={newRole}
+                onChange={(e) => setNewRole(e.target.value)}
+                className="flex-1"
+              />
               <Button onClick={addRole} disabled={!newRole.trim()}>
                 Thêm
               </Button>

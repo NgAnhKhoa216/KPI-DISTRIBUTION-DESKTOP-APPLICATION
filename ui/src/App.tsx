@@ -50,19 +50,27 @@ function Shell() {
   return (
     <div className="flex h-full">
       <nav
-        className="flex w-60 shrink-0 flex-col bg-ink text-white/85"
+        className="flex w-60 shrink-0 flex-col bg-gradient-to-b from-night to-night-2 text-white/80"
         aria-label="Điều hướng chính"
       >
-        <div className="px-5 pt-5 pb-4">
-          <div className="text-[15px] font-semibold text-white">Chia KPI</div>
-          <div className="text-[12px] text-white/60">
-            KPI nhân viên theo ngày
+        <div className="flex items-center gap-3 px-5 pt-5 pb-5">
+          <div
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-act text-[15px] font-bold text-white"
+            aria-hidden
+          >
+            K
+          </div>
+          <div>
+            <div className="text-[15px] font-bold text-white">Chia KPI</div>
+            <div className="text-[12px] text-white/60">
+              KPI nhân viên theo ngày
+            </div>
           </div>
         </div>
         {[...new Set(NAV.map((n) => n.group))].map((g) => (
           <div key={g} className="mb-2">
             {g && (
-              <div className="px-5 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-white/45 uppercase">
+              <div className="px-5 pt-3 pb-1 text-[12px] font-medium text-white/45">
                 {g}
               </div>
             )}
@@ -71,14 +79,14 @@ function Shell() {
                 key={n.id}
                 onClick={() => setPage(n.id)}
                 aria-current={current === n.id ? "page" : undefined}
-                className={`flex w-full items-center gap-2.5 border-l-[3px] px-5 py-2 text-left ${
+                className={`mx-2 flex w-[calc(100%-1rem)] items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-colors ${
                   current === n.id
-                    ? "border-gold bg-white/10 font-semibold text-white"
-                    : "border-transparent hover:bg-white/5"
+                    ? "bg-white/12 font-semibold text-white"
+                    : "hover:bg-white/6"
                 }`}
               >
                 <span
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] ${n.step ? "bg-white/15 text-white" : ""}`}
+                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${n.step ? (current === n.id ? "bg-act text-white" : "bg-white/12 text-white/80") : ""}`}
                   aria-hidden
                 >
                   {n.step ?? ""}
@@ -98,7 +106,7 @@ function Shell() {
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-white px-6">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-white px-6">
           <span className="text-muted">Cửa hàng</span>
           <Select
             aria-label="Chọn cửa hàng"
@@ -153,6 +161,32 @@ function NewStore() {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ code: "", name: "", rooms: "24" });
   const [busy, setBusy] = useState(false);
+  async function removeStore() {
+    const s = app.store;
+    if (!s) return;
+    const ok = await app.confirm({
+      title: `Xoá chi nhánh ${s.name}?`,
+      body: (
+        <p>
+          Xoá hẳn chi nhánh {s.name} ({s.code}) cùng toàn bộ nhân viên, các
+          tháng và mọi phiên bản KPI, kể cả bản đã duyệt. Không hoàn tác được;
+          nên Sao lưu trước ở màn hình Cài đặt.
+        </p>
+      ),
+      ok: "Xoá chi nhánh",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api.deleteStore(s.id);
+      app.toast(`Đã xoá chi nhánh ${s.name}.`);
+      setOpen(false);
+      await app.reload({});
+    } catch (e) {
+      app.fail(e);
+    }
+  }
+
   async function save() {
     setBusy(true);
     try {
@@ -174,11 +208,11 @@ function NewStore() {
         onClick={() => setOpen(!open)}
         disabled={!app.connected}
       >
-        + Chi nhánh
+        Chi nhánh…
       </Button>
       {open && (
         <form
-          className="absolute left-0 top-10 z-20 grid w-80 gap-2 rounded border border-line bg-white p-3 shadow-lg"
+          className="absolute left-0 top-10 z-20 grid w-80 gap-2 rounded-xl border border-line bg-white p-3 shadow-lg"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
@@ -217,6 +251,16 @@ function NewStore() {
               Huỷ
             </Button>
           </div>
+          {app.store && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="justify-self-start text-bad"
+              onClick={removeStore}
+            >
+              Xoá chi nhánh {app.store.name}…
+            </Button>
+          )}
         </form>
       )}
     </div>

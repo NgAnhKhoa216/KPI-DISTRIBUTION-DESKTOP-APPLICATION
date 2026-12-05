@@ -36,7 +36,9 @@ export function DataTable<T>({
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!needle) return rows;
-    return rows.filter((r) => columns.some((c) => c.text?.(r).toLowerCase().includes(needle)));
+    return rows.filter((r) =>
+      columns.some((c) => c.text?.(r).toLowerCase().includes(needle)),
+    );
   }, [rows, columns, q]);
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const p = Math.min(page, pages - 1);
@@ -78,9 +80,15 @@ export function DataTable<T>({
           </thead>
           <tbody>
             {view.map((r) => (
-              <tr key={rowKey(r)} className={`border-b border-line/70 hover:bg-act/[0.03] ${rowClass?.(r) ?? ""}`}>
+              <tr
+                key={rowKey(r)}
+                className={`border-b border-line/70 hover:bg-act/[0.03] ${rowClass?.(r) ?? ""}`}
+              >
                 {columns.map((c) => (
-                  <td key={c.key} className={`whitespace-nowrap px-3 py-1.5 ${c.numeric ? "num" : ""} ${c.className ?? ""}`}>
+                  <td
+                    key={c.key}
+                    className={`whitespace-nowrap px-3 py-1.5 ${c.numeric ? "num" : ""} ${c.className ?? ""}`}
+                  >
                     {c.cell(r)}
                   </td>
                 ))}
@@ -98,17 +106,26 @@ export function DataTable<T>({
       </div>
       <div className="flex items-center justify-between px-4 py-2 text-muted">
         <span>
-          {filtered.length} dòng{filtered.length !== rows.length && ` (lọc từ ${rows.length})`}
+          {filtered.length} dòng
+          {filtered.length !== rows.length && ` (lọc từ ${rows.length})`}
         </span>
         {pages > 1 && (
           <div className="flex items-center gap-2">
-            <Button onClick={() => setPage(p - 1)} disabled={p === 0} aria-label="Trang trước">
+            <Button
+              onClick={() => setPage(p - 1)}
+              disabled={p === 0}
+              aria-label="Trang trước"
+            >
               ‹
             </Button>
             <span>
               Trang {p + 1}/{pages}
             </span>
-            <Button onClick={() => setPage(p + 1)} disabled={p >= pages - 1} aria-label="Trang sau">
+            <Button
+              onClick={() => setPage(p + 1)}
+              disabled={p >= pages - 1}
+              aria-label="Trang sau"
+            >
               ›
             </Button>
           </div>

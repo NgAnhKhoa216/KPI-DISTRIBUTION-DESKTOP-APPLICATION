@@ -5,7 +5,8 @@ import { Badge, Select } from "./ui";
 
 const letter = (c: number) => {
   let s = "";
-  for (let n = c + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  for (let n = c + 1; n > 0; n = Math.floor((n - 1) / 26))
+    s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
   return s;
 };
 
@@ -14,7 +15,13 @@ const letter = (c: number) => {
  * and abbreviations like "SL" ignored), else by their position in the original template. The user can
  * pick another column; the choice is remembered for later files. `onChange` re-reads the file.
  */
-export function ColumnMap({ file, onChange }: { file: DailyTargetsFile; onChange: () => void }) {
+export function ColumnMap({
+  file,
+  onChange,
+}: {
+  file: DailyTargetsFile;
+  onChange: () => void;
+}) {
   const app = useApp();
   const [all, setAll] = useState(false);
   const unsure = file.columns.filter((m) => m.how !== "tên");
@@ -34,10 +41,15 @@ export function ColumnMap({ file, onChange }: { file: DailyTargetsFile; onChange
       <div className="flex items-center gap-3">
         <b>Ghép cột Taget ngay</b>
         <span className="text-muted">
-          {file.columns.length - unsure.length}/{file.columns.length} cột khớp theo tên
-          {unsure.length > 0 && ", còn lại theo vị trí hoặc do bạn chọn: kiểm tra bên dưới"}
+          {file.columns.length - unsure.length}/{file.columns.length} cột khớp
+          theo tên
+          {unsure.length > 0 &&
+            ", còn lại theo vị trí hoặc do bạn chọn: kiểm tra bên dưới"}
         </span>
-        <button className="ml-auto text-act hover:underline" onClick={() => setAll(!all)}>
+        <button
+          className="ml-auto text-act hover:underline"
+          onClick={() => setAll(!all)}
+        >
           {all ? "Chỉ cột cần kiểm tra" : "Xem tất cả cột"}
         </button>
       </div>
@@ -54,7 +66,9 @@ export function ColumnMap({ file, onChange }: { file: DailyTargetsFile; onChange
                     onChange={(e) => void pick(m.field, e.target.value)}
                     className="w-72"
                   >
-                    <option value="">{m.col === null ? "Chọn cột…" : "Tự động"}</option>
+                    <option value="">
+                      {m.col === null ? "Chọn cột…" : "Tự động"}
+                    </option>
                     {file.headers.map(([c, h]) => (
                       <option key={c} value={h}>
                         {letter(c)} · {h}

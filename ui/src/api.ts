@@ -4,19 +4,67 @@ import { invoke } from "@tauri-apps/api/core";
 
 export type Store = { id: number; code: string; name: string; rooms: number };
 export type Role = { id: number; name: string };
-export type EmployeeRow = { id: number; code: string; name: string; sale: string; role: string; active: boolean };
-export type EmployeeInput = { code: string; name: string; sale: string; role: string };
+export type EmployeeRow = {
+  id: number;
+  code: string;
+  name: string;
+  sale: string;
+  role: string;
+  active: boolean;
+};
+export type EmployeeInput = {
+  code: string;
+  name: string;
+  sale: string;
+  role: string;
+};
 
-export type MonthlyParams = { month: string; vong_tua: number; tbb: number; qua: number; rooms: number };
-export type ShiftConfig = { code: string; headcount: number; pct: number; tbb: number | null };
+export type MonthlyParams = {
+  month: string;
+  vong_tua: number;
+  tbb: number;
+  qua: number;
+  rooms: number;
+};
+export type ShiftConfig = {
+  code: string;
+  headcount: number;
+  pct: number;
+  tbb: number | null;
+};
 export type TeamKind = "Morning" | "Evening" | "Night";
 export type Slot = { shift: string; employee: string | null };
-export type Team = { kind: TeamKind; name: string; leader: string | null; members: Slot[] };
+export type Team = {
+  kind: TeamKind;
+  name: string;
+  leader: string | null;
+  members: Slot[];
+};
 export type Tree = { manager: string | null; teams: Team[] };
 
 /** Nhân viên nghỉ: from `start` to `end` the KPI of `from` goes to `to`. */
-export type LeaveTransfer = { from: string; to: string; start: string; end: string };
-export type Transfers = { rows: (LeaveTransfer & { id: number })[]; deadline: string; locked: boolean };
+export type LeaveTransfer = {
+  from: string;
+  to: string;
+  start: string;
+  end: string;
+};
+export type Transfers = {
+  rows: (LeaveTransfer & { id: number })[];
+  deadline: string;
+  locked: boolean;
+};
+
+/** Thực đạt cuối tháng vs the month total of the KPI version (approved, else latest). */
+export type ActualRow = {
+  employee_id: number;
+  code: string;
+  name: string;
+  role: string;
+  target: KpiValues | null;
+  actual: Partial<Record<keyof KpiValues, number>>;
+};
+export type Actuals = { version: [number, string] | null; rows: ActualRow[] };
 
 export type PeriodRow = MonthlyParams & {
   id: number;
@@ -24,7 +72,13 @@ export type PeriodRow = MonthlyParams & {
   revenue_target: number;
   monthly_bills: number;
 };
-export type ShiftResult = { code: string; total_pct: number; revenue_per_employee: number; revenue_total: number; tbb: number };
+export type ShiftResult = {
+  code: string;
+  total_pct: number;
+  revenue_per_employee: number;
+  revenue_total: number;
+  tbb: number;
+};
 export type NodeAllocation = {
   position: "Manager" | "Leader" | "Member";
   team: number | null;
@@ -59,7 +113,14 @@ export type KpiValues = {
   qty_gift: number;
   qty_food: number;
 };
-export type ImportRow = { id: number; file_name: string; status: string; row_count: number; warnings: unknown[]; imported_at: string };
+export type ImportRow = {
+  id: number;
+  file_name: string;
+  status: string;
+  row_count: number;
+  warnings: unknown[];
+  imported_at: string;
+};
 export type CalculationRow = {
   id: number;
   version: number;
@@ -95,7 +156,12 @@ export type DailyEmployeeKpi = {
   tree_rule_warning: string;
 };
 /** How one field of Taget ngay was found: "đã chọn" (by the user), "tên" (same name), "vị trí" (template column), "" (not found). */
-export type ColumnMatch = { field: string; col: number | null; header: string; how: string };
+export type ColumnMatch = {
+  field: string;
+  col: number | null;
+  header: string;
+  how: string;
+};
 export type DailyTargetsFile = {
   store_name: string | null;
   days: DailyStoreTarget[];
@@ -103,7 +169,11 @@ export type DailyTargetsFile = {
   columns: ColumnMatch[];
   headers: [number, string][];
 };
-export type DailyPreview = { file: DailyTargetsFile; warnings: string[]; importable: boolean };
+export type DailyPreview = {
+  file: DailyTargetsFile;
+  warnings: string[];
+  importable: boolean;
+};
 export type WorkbookPreview = {
   data: {
     store_code: string | null;
@@ -117,9 +187,24 @@ export type WorkbookPreview = {
   allocation: AllocationView;
   daily: DailyPreview;
 };
-export type ImportResult = { import_id: number; status: "OK" | "WARNING" | "FAILED"; warnings: unknown[] };
-export type MonthImport = { store_id: number; period_id: number; created_period: boolean; employees: number; daily: ImportResult };
-export type GenerateResult = { id: number; version: number; rows: number; warnings: string[] };
+export type ImportResult = {
+  import_id: number;
+  status: "OK" | "WARNING" | "FAILED";
+  warnings: unknown[];
+};
+export type MonthImport = {
+  store_id: number;
+  period_id: number;
+  created_period: boolean;
+  employees: number;
+  daily: ImportResult;
+};
+export type GenerateResult = {
+  id: number;
+  version: number;
+  rows: number;
+  warnings: string[];
+};
 export type Settings = {
   /** empty = built-in database */
   database_url: string;
@@ -133,41 +218,89 @@ export type ExportKind = "template" | "employee" | "summary";
 
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
-  saveSettings: (databaseUrl: string) => invoke<void>("save_settings", { databaseUrl }),
+  saveSettings: (databaseUrl: string) =>
+    invoke<void>("save_settings", { databaseUrl }),
   listStores: () => invoke<Store[]>("list_stores"),
-  createStore: (code: string, name: string, rooms: number) => invoke<number>("create_store", { code, name, rooms }),
+  createStore: (code: string, name: string, rooms: number) =>
+    invoke<number>("create_store", { code, name, rooms }),
   listRoles: () => invoke<Role[]>("list_roles"),
   createRole: (name: string) => invoke<number>("create_role", { name }),
-  listEmployees: (storeId: number) => invoke<EmployeeRow[]>("list_employees", { storeId }),
-  saveEmployee: (storeId: number, id: number | null, emp: EmployeeInput) => invoke<number>("save_employee", { storeId, id, emp }),
-  setEmployeeActive: (id: number, active: boolean) => invoke<void>("set_employee_active", { id, active }),
-  listPeriods: (storeId: number) => invoke<PeriodRow[]>("list_periods", { storeId }),
-  createPeriod: (storeId: number, params: MonthlyParams) => invoke<number>("create_period", { storeId, params }),
-  listTransfers: (periodId: number, month: string) => invoke<Transfers>("list_transfers", { periodId, month }),
-  addTransfer: (periodId: number, transfer: LeaveTransfer) => invoke<number>("add_transfer", { periodId, transfer }),
+  listEmployees: (storeId: number) =>
+    invoke<EmployeeRow[]>("list_employees", { storeId }),
+  saveEmployee: (storeId: number, id: number | null, emp: EmployeeInput) =>
+    invoke<number>("save_employee", { storeId, id, emp }),
+  setEmployeeActive: (id: number, active: boolean) =>
+    invoke<void>("set_employee_active", { id, active }),
+  listPeriods: (storeId: number) =>
+    invoke<PeriodRow[]>("list_periods", { storeId }),
+  createPeriod: (storeId: number, params: MonthlyParams) =>
+    invoke<number>("create_period", { storeId, params }),
+  listTransfers: (periodId: number, month: string) =>
+    invoke<Transfers>("list_transfers", { periodId, month }),
+  addTransfer: (periodId: number, transfer: LeaveTransfer) =>
+    invoke<number>("add_transfer", { periodId, transfer }),
   deleteTransfer: (id: number) => invoke<void>("delete_transfer", { id }),
-  copyPeriodSetup: (fromPeriodId: number, toPeriodId: number) => invoke<void>("copy_period_setup", { fromPeriodId, toPeriodId }),
-  getPeriod: (storeId: number, periodId: number) => invoke<PeriodView>("get_period", { storeId, periodId }),
-  previewAllocation: (params: MonthlyParams, shifts: ShiftConfig[], tree: Tree) =>
-    invoke<AllocationView>("preview_allocation", { params, shifts, tree }),
-  savePeriodSetup: (periodId: number, params: MonthlyParams, shifts: ShiftConfig[], tree: Tree) =>
-    invoke<void>("save_period_setup", { periodId, params, shifts, tree }),
-  previewWorkbook: (path: string) => invoke<WorkbookPreview>("preview_workbook", { path }),
-  importWorkbook: (path: string) => invoke<MonthImport>("import_workbook", { path }),
-  previewDailyTargets: (path: string, month: string) => invoke<DailyPreview>("preview_daily_targets", { path, month }),
-  importDailyTargets: (periodId: number, path: string) => invoke<ImportResult>("import_daily_targets", { periodId, path }),
-  generateKpis: (periodId: number) => invoke<GenerateResult>("generate_kpis", { periodId }),
-  approveCalculation: (calcId: number, confirmReplace: boolean) => invoke<void>("approve_calculation", { calcId, confirmReplace }),
-  loadKpis: (calcId: number) => invoke<DailyEmployeeKpi[]>("load_kpis", { calcId }),
-  exportExcel: (calcId: number, kind: ExportKind, employeeCode: string | null, path: string) =>
-    invoke<number>("export_excel", { calcId, kind, employeeCode, path }),
+  deleteStore: (storeId: number) => invoke<void>("delete_store", { storeId }),
+  deletePeriod: (periodId: number) =>
+    invoke<void>("delete_period", { periodId }),
+  deleteEmployee: (id: number) => invoke<void>("delete_employee", { id }),
+  deleteRole: (id: number) => invoke<void>("delete_role", { id }),
+  deleteCalculation: (id: number) => invoke<void>("delete_calculation", { id }),
+  getActuals: (periodId: number) =>
+    invoke<Actuals>("get_actuals", { periodId }),
+  setActual: (
+    periodId: number,
+    employeeId: number,
+    metric: keyof KpiValues,
+    value: number | null,
+  ) => invoke<void>("set_actual", { periodId, employeeId, metric, value }),
+  copyPeriodSetup: (fromPeriodId: number, toPeriodId: number) =>
+    invoke<void>("copy_period_setup", { fromPeriodId, toPeriodId }),
+  getPeriod: (storeId: number, periodId: number) =>
+    invoke<PeriodView>("get_period", { storeId, periodId }),
+  previewAllocation: (
+    params: MonthlyParams,
+    shifts: ShiftConfig[],
+    tree: Tree,
+  ) => invoke<AllocationView>("preview_allocation", { params, shifts, tree }),
+  savePeriodSetup: (
+    periodId: number,
+    params: MonthlyParams,
+    shifts: ShiftConfig[],
+    tree: Tree,
+  ) => invoke<void>("save_period_setup", { periodId, params, shifts, tree }),
+  previewWorkbook: (path: string) =>
+    invoke<WorkbookPreview>("preview_workbook", { path }),
+  importWorkbook: (path: string) =>
+    invoke<MonthImport>("import_workbook", { path }),
+  previewDailyTargets: (path: string, month: string) =>
+    invoke<DailyPreview>("preview_daily_targets", { path, month }),
+  importDailyTargets: (periodId: number, path: string) =>
+    invoke<ImportResult>("import_daily_targets", { periodId, path }),
+  generateKpis: (periodId: number) =>
+    invoke<GenerateResult>("generate_kpis", { periodId }),
+  approveCalculation: (calcId: number, confirmReplace: boolean) =>
+    invoke<void>("approve_calculation", { calcId, confirmReplace }),
+  loadKpis: (calcId: number) =>
+    invoke<DailyEmployeeKpi[]>("load_kpis", { calcId }),
+  exportExcel: (
+    calcId: number,
+    kind: ExportKind,
+    employeeCode: string | null,
+    path: string,
+  ) => invoke<number>("export_excel", { calcId, kind, employeeCode, path }),
   backupDb: (path: string) => invoke<void>("backup_db", { path }),
   restoreDb: (path: string) => invoke<void>("restore_db", { path }),
-  setDailyColumn: (field: string, header: string | null) => invoke<void>("set_daily_column", { field, header }),
+  setDailyColumn: (field: string, header: string | null) =>
+    invoke<void>("set_daily_column", { field, header }),
 };
 
 /** The 9 output metrics, in the order of the output sheet (columns H..P). Short labels for the screen; the Excel export keeps the original headers. */
-export const METRICS: { key: keyof KpiValues; label: string; group: "bill" | "points" | "qty" }[] = [
+export const METRICS: {
+  key: keyof KpiValues;
+  label: string;
+  group: "bill" | "points" | "qty";
+}[] = [
   { key: "bill_count", label: "Số bill", group: "bill" },
   { key: "points_drink", label: "Điểm Bia/TU", group: "points" },
   { key: "points_combo", label: "Điểm Combo", group: "points" },
@@ -179,11 +312,21 @@ export const METRICS: { key: keyof KpiValues; label: string; group: "bill" | "po
   { key: "qty_food", label: "SL Thức ăn", group: "qty" },
 ];
 
-export const TEAM_LABEL: Record<TeamKind, string> = { Morning: "Ca sáng", Evening: "Ca tối", Night: "Ca khuya" };
+export const TEAM_LABEL: Record<TeamKind, string> = {
+  Morning: "Ca sáng",
+  Evening: "Ca tối",
+  Night: "Ca khuya",
+};
 export const teamLabel = (t: Team) => t.name.trim() || TEAM_LABEL[t.kind];
 export const MANAGER_ROLE = "QUẢN LÝ";
 
 /** Display only: the backend decides who is a manager; this mirrors it for row styling. */
-export const isManagerRole = (r: string) => r.normalize("NFC").trim().toUpperCase() === MANAGER_ROLE;
+export const isManagerRole = (r: string) =>
+  r.normalize("NFC").trim().toUpperCase() === MANAGER_ROLE;
 
-export const errorText = (e: unknown) => (typeof e === "string" ? e : e instanceof Error ? e.message : JSON.stringify(e));
+export const errorText = (e: unknown) =>
+  typeof e === "string"
+    ? e
+    : e instanceof Error
+      ? e.message
+      : JSON.stringify(e);
