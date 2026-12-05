@@ -188,3 +188,68 @@ pub fn generate_daily_kpis(employees: &[Employee], days: &[DailyStoreTarget], by
     }
     Generation { rows, warnings }
 }
+
+/// Nhân viên nghỉ: from `start` to `end` (inclusive) the KPI of `from` goes to `to`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LeaveTransfer {
+    pub from: String,
+    pub to: String,
+    pub start: NaiveDate,
+    pub end: NaiveDate,
+}
+
+/// Leave transfers of a month can be changed up to and including day 15; then they are final.
+pub fn transfer_deadline(month: NaiveDate) -> NaiveDate {
+    use chrono::Datelike;
+    month.with_day(15).expect("every month has a 15th")
+}
+
+impl KpiValues {
+    fn zip(self, o: KpiValues, f: impl Fn(f64, f64) -> f64) -> KpiValues {
+        KpiValues {
+            bill_count: f(self.bill_count, o.bill_count),
+            points_drink: f(self.points_drink, o.points_drink),
+            points_combo: f(self.points_combo, o.points_combo),
+            points_gift: f(self.points_gift, o.points_gift),
+            points_food: f(self.points_food, o.points_food),
+            qty_drink: f(self.qty_drink, o.qty_drink),
+            qty_combo: f(self.qty_combo, o.qty_combo),
+            qty_gift: f(self.qty_gift, o.qty_gift),
+            qty_food: f(self.qty_food, o.qty_food),
+        }
+    }
+}
+
+/// Moves each day's KPI of the employee on leave onto the replacement (their row stays, at 0).
+/// Transfers apply in order, so a replacement who later goes on leave passes on what they received.
+pub fn apply_leave_transfers(rows: &mut [DailyEmployeeKpi], transfers: &[LeaveTransfer]) -> Vec<Warning> {
+    let mut warnings = Vec::new();
+    let idx: HashMap<(NaiveDate, String), usize> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, r)| ((r.target_date, r.employee_code.to_lowercase()), i))
+        .collect();
+    for t in transfers {
+        let (from, to) = (t.from.to_lowercase(), t.to.to_lowercase());
+        let mut moved = false;
+        let mut date = t.start;
+        while date <= t.end {
+            if let (Some(&i), Some(&j)) = (idx.get(&(date, from.clone())), idx.get(&(date, to.clone()))) {
+                if i != j && !is_manager(&rows[i].employee_role_name) && !is_manager(&rows[j].employee_role_name) {
+                    let k = rows[i].kpi;
+                    rows[j].kpi = rows[j].kpi.zip(k, |a, b| a + b);
+                    rows[i].kpi = k.zip(k, |_, _| 0.0);
+                    moved = true;
+                }
+            }
+            date = date.succ_opt().expect("date in range");
+        }
+        if !moved {
+            warnings.push(Warning::TransferNotApplied {
+                from: t.from.clone(),
+                to: t.to.clone(),
+            });
+        }
+    }
+    warnings
+}

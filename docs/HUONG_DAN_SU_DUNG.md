@@ -12,7 +12,7 @@ Quy tắc cố định: **QUẢN LÝ luôn nhận 100% target ngày của cửa 
 
 ## 2. Việc hằng tháng: 4 bước
 
-Thanh bên trái đánh số theo thứ tự làm việc. Chọn **Cửa hàng** và **Kỳ KPI** (tháng) ở thanh trên cùng.
+Thanh bên trái đánh số theo thứ tự làm việc. Chọn **Cửa hàng** và **Kỳ KPI** (tháng) ở thanh trên cùng. Bấm **+ Chi nhánh** cạnh ô cửa hàng để thêm chi nhánh mới (mã, tên, số phòng).
 
 ![Tổng quan](huong-dan/tong-quan.png)
 
@@ -50,6 +50,7 @@ Phần **Target tháng** và **Phân bổ theo ca** bên dưới cho sửa số 
 
 1. **Import target ngày**: nếu đã nhập workbook ở bước 1 thì đã có; muốn thay chỉ target ngày thì **Import file khác…** (cũng có bảng ghép cột).
 2. **Kiểm tra cấu hình**: phải không còn cảnh báo đỏ.
+   - **Nhân viên nghỉ**: chọn người nghỉ, từ ngày đến ngày, và người nhận. Trong những ngày đó, toàn bộ KPI của người nghỉ được cộng vào người nhận (người nghỉ còn 0). Quản lý không chuyển được (luôn nhận 100%). Chỉ thêm/xoá được **đến hết ngày 15** của tháng; sau ngày 15 là chốt, không sửa được nữa. Bấm **Tạo KPI** để áp dụng.
 3. **Tạo KPI**: mỗi lần tạo là một phiên bản mới, bản cũ giữ nguyên.
 4. **Xem trước** rồi **Duyệt**. Bản đã duyệt không sửa được; muốn thay phải tạo bản mới và xác nhận thay thế.
 

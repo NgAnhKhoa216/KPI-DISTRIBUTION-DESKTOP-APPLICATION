@@ -374,21 +374,19 @@ export default function Shifts() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4">
-        <Panel title="Bảng ca (% phân bổ)">
-          <ShiftTable
-            shifts={d.shifts}
-            onChange={d.setShifts}
-            preview={d.preview}
-          />
-        </Panel>
-        <Panel title="Kiểm tra phân bổ">
-          <Warnings
-            items={d.preview?.warnings ?? []}
-            empty={`Tổng %dt sơ đồ = ${pct(d.preview?.tree_total_pct, 4)}.`}
-          />
-        </Panel>
-      </div>
+      <Panel className="mb-4" title="Kiểm tra phân bổ">
+        <Warnings
+          items={d.preview?.warnings ?? []}
+          empty={`Tổng %dt sơ đồ = ${pct(d.preview?.tree_total_pct, 4)}.`}
+        />
+      </Panel>
+      <Panel title="Bảng ca (% phân bổ)">
+        <ShiftTable
+          shifts={d.shifts}
+          onChange={d.setShifts}
+          preview={d.preview}
+        />
+      </Panel>
     </>
   );
 }

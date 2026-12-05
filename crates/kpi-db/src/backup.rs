@@ -19,6 +19,7 @@ pub const TABLES: &[&str] = &[
     "monthly_store_targets",
     "period_shift_configs",
     "employee_shift_assignments",
+    "leave_transfers",
     "import_history",
     "daily_store_targets",
     "calculation_history",

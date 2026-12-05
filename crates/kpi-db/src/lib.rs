@@ -35,6 +35,8 @@ pub enum Error {
     NoDailyTargets,
     #[error("không khôi phục được: {0}")]
     Backup(String),
+    #[error("{0}")]
+    Invalid(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -63,12 +65,15 @@ async fn audit(
     Ok(())
 }
 
-pub async fn create_store(pool: &PgPool, code: &str, name: &str) -> Result<i64> {
-    Ok(sqlx::query_scalar("insert into stores (code, name) values ($1, $2) returning id")
-        .bind(code)
-        .bind(name)
-        .fetch_one(pool)
-        .await?)
+pub async fn create_store(pool: &PgPool, code: &str, name: &str, rooms: f64) -> Result<i64> {
+    Ok(
+        sqlx::query_scalar("insert into stores (code, name, rooms) values ($1, $2, $3) returning id")
+            .bind(code)
+            .bind(name)
+            .bind(rooms)
+            .fetch_one(pool)
+            .await?,
+    )
 }
 
 pub async fn create_role(pool: &PgPool, name: &str) -> Result<i64> {
@@ -479,7 +484,13 @@ pub async fn generate(pool: &PgPool, period_id: i64, user: Option<i64>) -> Resul
     let alloc = allocate(&targets, &inp.params, &inp.shifts, &inp.tree);
     let days: Vec<DailyStoreTarget> = inp.days.iter().map(|(_, d)| d.clone()).collect();
     let emps: Vec<Employee> = inp.employees.iter().map(|(_, e)| e.clone()).collect();
-    let gen = generate_daily_kpis(&emps, &days, &alloc.by_code);
+    let mut gen = generate_daily_kpis(&emps, &days, &alloc.by_code);
+    let transfers: Vec<LeaveTransfer> = crate::list_transfers(pool, period_id)
+        .await?
+        .into_iter()
+        .map(|t| t.transfer)
+        .collect();
+    gen.warnings.extend(apply_leave_transfers(&mut gen.rows, &transfers));
     let mut warnings = alloc.warnings.clone();
     warnings.extend(validate_daily_targets(inp.params.month, &days));
     warnings.extend(check_month_totals(&targets, &days));
@@ -495,7 +506,7 @@ pub async fn generate(pool: &PgPool, period_id: i64, user: Option<i64>) -> Resul
         .bind(period_id)
         .fetch_one(&mut *tx)
         .await?;
-    let inputs = json!({ "params": inp.params, "targets": targets, "shifts": inp.shifts, "tree": inp.tree, "shift_results": alloc.shifts });
+    let inputs = json!({ "params": inp.params, "targets": targets, "shifts": inp.shifts, "tree": inp.tree, "shift_results": alloc.shifts, "leave_transfers": transfers });
     let calc_id: i64 = sqlx::query_scalar(
         "insert into calculation_history (period_id, version, status, engine_version, inputs, warnings, created_by)
          values ($1, $2, 'PREVIEW', $3, $4, $5, $6) returning id",

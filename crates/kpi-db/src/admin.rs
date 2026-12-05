@@ -2,7 +2,7 @@
 
 use crate::{audit, Error, Result};
 use chrono::{DateTime, NaiveDate, Utc};
-use kpi_engine::{compute_targets, Employee, MonthlyParams};
+use kpi_engine::{compute_targets, transfer_deadline, Employee, LeaveTransfer, MonthlyParams};
 use serde::Serialize;
 use serde_json::json;
 use sqlx::{FromRow, PgPool};
@@ -330,4 +330,93 @@ pub async fn nearest_period(pool: &PgPool, store_id: i64, month: NaiveDate) -> R
     let before = periods.iter().filter(|p| p.month < month).max_by_key(|p| p.month);
     let after = periods.iter().filter(|p| p.month > month).min_by_key(|p| p.month);
     Ok(before.or(after).map(|p| p.id))
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TransferRow {
+    pub id: i64,
+    #[serde(flatten)]
+    pub transfer: LeaveTransfer,
+}
+
+pub async fn list_transfers(pool: &PgPool, period_id: i64) -> Result<Vec<TransferRow>> {
+    Ok(sqlx::query_as::<_, (i64, String, String, NaiveDate, NaiveDate)>(
+        "select t.id, f.code, o.code, t.start_date, t.end_date from leave_transfers t
+         join employees f on f.id = t.from_employee_id join employees o on o.id = t.to_employee_id
+         where t.period_id = $1 order by t.start_date, t.id",
+    )
+    .bind(period_id)
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .map(|(id, from, to, start, end)| TransferRow {
+        id,
+        transfer: LeaveTransfer { from, to, start, end },
+    })
+    .collect())
+}
+
+/// The period's month, if its leave transfers can still change on `today` (up to day 15).
+async fn open_month(pool: &PgPool, period_id: i64, today: NaiveDate) -> Result<NaiveDate> {
+    let month: NaiveDate = sqlx::query_scalar("select month from monthly_kpi_periods where id = $1")
+        .bind(period_id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| Error::NotFound(format!("kỳ {period_id}")))?;
+    let deadline = transfer_deadline(month);
+    if today > deadline {
+        return Err(Error::Invalid(format!(
+            "Đã chốt ngày {}: không sửa được nhân viên nghỉ của tháng này nữa",
+            deadline.format("%d/%m/%Y")
+        )));
+    }
+    Ok(month)
+}
+
+pub async fn add_transfer(pool: &PgPool, period_id: i64, t: &LeaveTransfer, today: NaiveDate) -> Result<i64> {
+    let month = open_month(pool, period_id, today).await?;
+    let last = month + chrono::Months::new(1) - chrono::Days::new(1);
+    if t.start > t.end || t.start < month || t.end > last {
+        return Err(Error::Invalid("Ngày nghỉ phải nằm trong tháng, từ ngày không sau đến ngày".into()));
+    }
+    if t.from.eq_ignore_ascii_case(&t.to) {
+        return Err(Error::Invalid("Người nghỉ và người nhận phải khác nhau".into()));
+    }
+    let emp = |code: String| async move {
+        sqlx::query_scalar::<_, i64>(
+            "select e.id from employees e join monthly_kpi_periods p on p.store_id = e.store_id
+             where p.id = $1 and lower(e.code) = lower($2)",
+        )
+        .bind(period_id)
+        .bind(&code)
+        .fetch_optional(pool)
+        .await?
+        .ok_or(Error::NotFound(format!("nhân viên {code}")))
+    };
+    let (from, to) = (emp(t.from.clone()).await?, emp(t.to.clone()).await?);
+    let id: i64 = sqlx::query_scalar(
+        "insert into leave_transfers (period_id, from_employee_id, to_employee_id, start_date, end_date) values ($1, $2, $3, $4, $5) returning id",
+    )
+    .bind(period_id)
+    .bind(from)
+    .bind(to)
+    .bind(t.start)
+    .bind(t.end)
+    .fetch_one(pool)
+    .await?;
+    Ok(id)
+}
+
+pub async fn delete_transfer(pool: &PgPool, id: i64, today: NaiveDate) -> Result<()> {
+    let period_id: i64 = sqlx::query_scalar("select period_id from leave_transfers where id = $1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| Error::NotFound(format!("chuyển KPI #{id}")))?;
+    open_month(pool, period_id, today).await?;
+    sqlx::query("delete from leave_transfers where id = $1")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
