@@ -1,20 +1,23 @@
 @import "tailwindcss";
 
-/* Palette: cool paper, navy chrome, Fluent-like blue for actions, gold reserved for QUẢN LÝ = 100%. */
+/* Karaoke-at-night palette: deep indigo chrome, lavender-grey canvas, violet for actions,
+   gold reserved for QUẢN LÝ = 100%. Be Vietnam Pro is drawn for Vietnamese diacritics. */
 @theme {
-  --color-ink: #12324f;
-  --color-ink-soft: #2b4d6d;
-  --color-paper: #f4f6f9;
-  --color-line: #d9e0e7;
-  --color-muted: #5b6b7b;
-  --color-act: #0f6cbd;
-  --color-act-dark: #0b5394;
-  --color-gold: #c99a2e;
-  --color-gold-bg: #fbf4e2;
-  --color-ok: #2e7d4f;
-  --color-warn: #a86a12;
-  --color-bad: #c2352b;
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Noto Sans", sans-serif;
+  --color-night: #1d1a39;
+  --color-night-2: #2a2652;
+  --color-ink: #24223b;
+  --color-ink-soft: #4a4766;
+  --color-paper: #f4f4f9;
+  --color-line: #e2e1ec;
+  --color-muted: #6e6b86;
+  --color-act: #5b3fd9;
+  --color-act-dark: #4a30bd;
+  --color-gold: #d9a21b;
+  --color-gold-bg: #fdf6e3;
+  --color-ok: #12865a;
+  --color-warn: #b7791f;
+  --color-bad: #d23f57;
+  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
 }
 
 html,

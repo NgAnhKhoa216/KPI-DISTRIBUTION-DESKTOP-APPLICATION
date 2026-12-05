@@ -145,6 +145,34 @@ export default function DailyKpi({ go }: { go: (p: PageId) => void }) {
     }
   }
 
+  async function removePreview() {
+    if (!latest) return;
+    if (
+      !(await app.confirm({
+        title: `Xoá phiên bản ${latest.version}?`,
+        body: (
+          <p>
+            Bản xem trước này bị xoá; bản đã duyệt và các phiên bản khác giữ
+            nguyên.
+          </p>
+        ),
+        ok: "Xoá",
+        danger: true,
+      }))
+    )
+      return;
+    setBusy("delete");
+    try {
+      await api.deleteCalculation(latest.id);
+      setRows(null);
+      await app.reload();
+    } catch (e) {
+      app.fail(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function approve() {
     if (!latest || !v) return;
     const replace = !!approved;
@@ -392,6 +420,16 @@ export default function DailyKpi({ go }: { go: (p: PageId) => void }) {
             >
               Duyệt phiên bản {latest?.version ?? ""}
             </Button>
+            {latest?.status === "PREVIEW" && (
+              <Button
+                variant="ghost"
+                className="text-bad"
+                onClick={removePreview}
+                busy={busy === "delete"}
+              >
+                Xoá bản xem trước
+              </Button>
+            )}
             {approved && (
               <span className="text-muted">
                 Đang dùng: phiên bản {approved.version}, duyệt{" "}

@@ -41,7 +41,10 @@ export default function SettingsPage() {
 
   async function backup() {
     const today = new Date().toISOString().slice(0, 10);
-    const path = await saveDialog({ defaultPath: `chia-kpi-backup-${today}.json`, filters: BACKUP_FILTER });
+    const path = await saveDialog({
+      defaultPath: `chia-kpi-backup-${today}.json`,
+      filters: BACKUP_FILTER,
+    });
     if (!path) return;
     setBusy(true);
     try {
@@ -61,8 +64,9 @@ export default function SettingsPage() {
       title: "Khôi phục từ bản sao lưu?",
       body: (
         <p>
-          Toàn bộ dữ liệu hiện tại (cửa hàng, nhân viên, các tháng, KPI đã duyệt) sẽ bị thay bằng nội dung file {path}. Nên sao lưu dữ liệu
-          hiện tại trước. Nếu file không hợp lệ, dữ liệu hiện tại được giữ nguyên.
+          Toàn bộ dữ liệu hiện tại (cửa hàng, nhân viên, các tháng, KPI đã
+          duyệt) sẽ bị thay bằng nội dung file {path}. Nên sao lưu dữ liệu hiện
+          tại trước. Nếu file không hợp lệ, dữ liệu hiện tại được giữ nguyên.
         </p>
       ),
       ok: "Khôi phục",
@@ -83,40 +87,83 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Cài đặt" description="Cơ sở dữ liệu của ứng dụng. Cấu trúc dữ liệu được cập nhật tự động mỗi lần kết nối." />
+      <PageHeader
+        title="Cài đặt"
+        description="Cơ sở dữ liệu của ứng dụng. Cấu trúc dữ liệu được cập nhật tự động mỗi lần kết nối."
+      />
       <Panel title="Cơ sở dữ liệu" className="max-w-2xl">
         <div className="flex flex-col gap-4 p-4">
           <label className="flex items-start gap-2">
-            <input type="radio" name="db" checked={!external} onChange={() => setExternal(false)} className="mt-1" />
+            <input
+              type="radio"
+              name="db"
+              checked={!external}
+              onChange={() => setExternal(false)}
+              className="mt-1"
+            />
             <span>
-              <b>CSDL tích hợp</b> (mặc định): PostgreSQL chạy kèm ứng dụng trên máy này, không cần cài đặt gì.
-              {s && <span className="block text-[12px] text-muted">Dữ liệu lưu tại {s.data_dir}\pgdata</span>}
+              <b>CSDL tích hợp</b> (mặc định): PostgreSQL chạy kèm ứng dụng trên
+              máy này, không cần cài đặt gì.
+              {s && (
+                <span className="block text-[12px] text-muted">
+                  Dữ liệu lưu tại {s.data_dir}\pgdata
+                </span>
+              )}
             </span>
           </label>
           <label className="flex items-start gap-2">
-            <input type="radio" name="db" checked={external} onChange={() => setExternal(true)} className="mt-1" />
+            <input
+              type="radio"
+              name="db"
+              checked={external}
+              onChange={() => setExternal(true)}
+              className="mt-1"
+            />
             <span>
-              <b>PostgreSQL riêng</b>: dùng chung một máy chủ CSDL cho nhiều máy.
+              <b>PostgreSQL riêng</b>: dùng chung một máy chủ CSDL cho nhiều
+              máy.
             </span>
           </label>
           {external && (
-            <Field label="Chuỗi kết nối PostgreSQL" hint="Dạng postgres://người_dùng:mật_khẩu@máy_chủ:5432/tên_csdl">
-              <Input value={url} onChange={(e) => setUrl(e.target.value)} spellCheck={false} className="font-mono" />
+            <Field
+              label="Chuỗi kết nối PostgreSQL"
+              hint="Dạng postgres://người_dùng:mật_khẩu@máy_chủ:5432/tên_csdl"
+            >
+              <Input
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                spellCheck={false}
+                className="font-mono"
+              />
             </Field>
           )}
           <div className="flex items-center gap-3">
-            <Button variant="primary" onClick={save} busy={busy} disabled={external && !url.trim()}>
+            <Button
+              variant="primary"
+              onClick={save}
+              busy={busy}
+              disabled={external && !url.trim()}
+            >
               Kết nối và lưu
             </Button>
-            <span className={app.connected ? "text-ok" : "text-muted"}>{app.connected ? "Đang kết nối" : "Chưa kết nối"}</span>
+            <span className={app.connected ? "text-ok" : "text-muted"}>
+              {app.connected ? "Đang kết nối" : "Chưa kết nối"}
+            </span>
           </div>
           {s?.error && <p className="text-bad">{s.error}</p>}
-          {s && <p className="text-[12px] text-muted">File cấu hình: {s.config_path}</p>}
+          {s && (
+            <p className="text-[12px] text-muted">
+              File cấu hình: {s.config_path}
+            </p>
+          )}
         </div>
       </Panel>
       <Panel title="Sao lưu và khôi phục" className="mt-4 max-w-2xl">
         <div className="flex flex-col gap-3 p-4">
-          <p className="text-muted">Sao lưu toàn bộ dữ liệu ra một file .json. Khôi phục thay toàn bộ dữ liệu hiện tại bằng file đó.</p>
+          <p className="text-muted">
+            Sao lưu toàn bộ dữ liệu ra một file .json. Khôi phục thay toàn bộ dữ
+            liệu hiện tại bằng file đó.
+          </p>
           <div className="flex items-center gap-3">
             <Button onClick={backup} busy={busy} disabled={!app.connected}>
               Sao lưu…
@@ -125,7 +172,9 @@ export default function SettingsPage() {
               Khôi phục…
             </Button>
           </div>
-          {s && <p className="text-[12px] text-muted">Nhật ký (log): {s.log_dir}</p>}
+          {s && (
+            <p className="text-[12px] text-muted">Nhật ký (log): {s.log_dir}</p>
+          )}
         </div>
       </Panel>
     </>

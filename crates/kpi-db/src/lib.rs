@@ -15,6 +15,10 @@ mod admin;
 pub use admin::*;
 mod backup;
 pub use backup::*;
+mod delete;
+pub use delete::*;
+mod actuals;
+pub use actuals::*;
 
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
 pub const ENGINE_VERSION: &str = concat!("kpi-engine ", env!("CARGO_PKG_VERSION"));

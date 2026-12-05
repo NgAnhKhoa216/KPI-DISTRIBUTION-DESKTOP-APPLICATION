@@ -496,3 +496,40 @@ pub async fn add_transfer(st: State<'_, AppState>, period_id: i64, transfer: kpi
 pub async fn delete_transfer(st: State<'_, AppState>, id: i64) -> Res<()> {
     db::delete_transfer(&pool(&st).await?, id, today()).await.map_err(s)
 }
+
+#[tauri::command]
+pub async fn delete_store(st: State<'_, AppState>, store_id: i64) -> Res<()> {
+    db::delete_store(&pool(&st).await?, store_id).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn delete_period(st: State<'_, AppState>, period_id: i64) -> Res<()> {
+    db::delete_period(&pool(&st).await?, period_id).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn delete_employee(st: State<'_, AppState>, id: i64) -> Res<()> {
+    db::delete_employee(&pool(&st).await?, id).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn delete_role(st: State<'_, AppState>, id: i64) -> Res<()> {
+    db::delete_role(&pool(&st).await?, id).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn delete_calculation(st: State<'_, AppState>, id: i64) -> Res<()> {
+    db::delete_calculation(&pool(&st).await?, id).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn get_actuals(st: State<'_, AppState>, period_id: i64) -> Res<db::Actuals> {
+    db::get_actuals(&pool(&st).await?, period_id).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn set_actual(st: State<'_, AppState>, period_id: i64, employee_id: i64, metric: String, value: Option<f64>) -> Res<()> {
+    db::set_actual(&pool(&st).await?, period_id, employee_id, &metric, value)
+        .await
+        .map_err(s)
+}

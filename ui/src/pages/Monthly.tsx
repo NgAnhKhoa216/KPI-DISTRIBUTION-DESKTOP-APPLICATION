@@ -126,6 +126,34 @@ export default function Monthly({ go }: { go: (p: PageId) => void }) {
     }
   }
 
+  async function deleteMonth() {
+    const p = app.period;
+    if (!p) return;
+    const ok = await app.confirm({
+      title: `Xoá ${monthLabel(p.month)}?`,
+      body: (
+        <p>
+          Xoá hẳn target tháng, bảng ca, sơ đồ cây, target ngày, nhân viên nghỉ
+          và mọi phiên bản KPI của {monthLabel(p.month)}, kể cả bản đã duyệt.
+          Không hoàn tác được; nên Sao lưu trước ở màn hình Cài đặt.
+        </p>
+      ),
+      ok: "Xoá tháng",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy("delete");
+    try {
+      await api.deletePeriod(p.id);
+      app.toast(`Đã xoá ${monthLabel(p.month)}.`);
+      await app.reload({});
+    } catch (e) {
+      app.fail(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function copySetup() {
     const from = app.periods.find((p) => p.id === copyFrom);
     if (!from || !app.period) return;
@@ -161,6 +189,18 @@ export default function Monthly({ go }: { go: (p: PageId) => void }) {
       <PageHeader
         title="Nhập dữ liệu tháng"
         description="Nhập file Excel Chia KPI của tháng, hoặc tạo tháng mới từ tháng trước. Sau đó chỉnh target tháng và bảng ca nếu cần."
+        actions={
+          app.period && (
+            <Button
+              variant="ghost"
+              className="text-bad"
+              onClick={deleteMonth}
+              busy={busy === "delete"}
+            >
+              Xoá {monthLabel(app.period.month)}
+            </Button>
+          )
+        }
       />
 
       <div className="mb-4 grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-4">

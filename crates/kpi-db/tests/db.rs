@@ -447,3 +447,74 @@ async fn leave_transfers_apply_and_lock_after_15th(pool: PgPool) {
     delete_transfer(&pool, id, d("2026-11-15")).await.unwrap();
     assert!(list_transfers(&pool, nov).await.unwrap().is_empty());
 }
+
+/// What can be created can be deleted: a preview version, a month (approved KPI included), an
+/// unused employee, and a whole store. Approved rows stay frozen outside a month delete.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn delete_versions_months_employees_and_stores(pool: PgPool) {
+    let nov = seed(&pool).await;
+    let store: i64 = sqlx::query_scalar("select store_id from monthly_kpi_periods where id = $1")
+        .bind(nov)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let preview = generate(&pool, nov, None).await.unwrap();
+    delete_calculation(&pool, preview.id).await.unwrap();
+    let approved = generate(&pool, nov, None).await.unwrap();
+    approve(&pool, approved.id, None, false).await.unwrap();
+    assert!(delete_calculation(&pool, approved.id).await.is_err(), "approved version stays");
+    assert!(
+        sqlx::query("delete from daily_employee_kpis").execute(&pool).await.is_err(),
+        "still frozen"
+    );
+
+    let placed = list_employees(&pool, store).await.unwrap()[0].id;
+    assert!(delete_employee(&pool, placed).await.is_err(), "employee with KPI is kept");
+    let spare = create_employee(
+        &pool,
+        store,
+        &Employee {
+            code: "tam".into(),
+            name: "Tạm".into(),
+            sale: String::new(),
+            role: "PHỤC VỤ".into(),
+            store_code: String::new(),
+            store_name: String::new(),
+        },
+    )
+    .await
+    .unwrap();
+    delete_employee(&pool, spare).await.unwrap();
+
+    delete_period(&pool, nov).await.unwrap();
+    assert!(list_periods(&pool, store).await.unwrap().is_empty());
+    delete_store(&pool, store).await.unwrap();
+    assert!(list_stores(&pool).await.unwrap().is_empty());
+}
+
+/// Thực đạt: month targets come from the KPI version, actual values are stored and cleared.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn monthly_actuals_against_kpi(pool: PgPool) {
+    let nov = seed(&pool).await;
+    assert!(get_actuals(&pool, nov).await.unwrap().rows.is_empty());
+    let calc = generate(&pool, nov, None).await.unwrap();
+    let a = get_actuals(&pool, nov).await.unwrap();
+    assert_eq!(a.version, Some((calc.version, "PREVIEW".to_string())));
+    let manager = &a.rows[0];
+    assert!(is_manager(&manager.role), "manager first");
+    let days = load_inputs(&pool, nov).await.unwrap().days;
+    let store_bills: f64 = days.iter().map(|(_, d)| d.bill_count).sum();
+    assert!(
+        (manager.target.unwrap().bill_count - store_bills).abs() < 1e-6,
+        "manager target = store total"
+    );
+
+    set_actual(&pool, nov, manager.employee_id, "bill_count", Some(1500.0))
+        .await
+        .unwrap();
+    assert!(set_actual(&pool, nov, manager.employee_id, "bogus", Some(1.0)).await.is_err());
+    assert!(set_actual(&pool, nov, manager.employee_id, "bill_count", Some(-1.0)).await.is_err());
+    assert_eq!(get_actuals(&pool, nov).await.unwrap().rows[0].actual["bill_count"], 1500.0);
+    set_actual(&pool, nov, manager.employee_id, "bill_count", None).await.unwrap();
+    assert!(get_actuals(&pool, nov).await.unwrap().rows[0].actual.is_empty());
+}

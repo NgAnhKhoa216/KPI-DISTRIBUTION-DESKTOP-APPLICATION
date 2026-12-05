@@ -183,7 +183,7 @@ export default function Shifts() {
         </Panel>
       )}
 
-      <div className="mb-4 flex items-center gap-4 rounded border border-line border-l-4 border-l-gold bg-gold-bg px-4 py-3">
+      <div className="mb-4 flex items-center gap-4 rounded-xl border border-line border-l-4 border-l-gold bg-gold-bg px-4 py-3">
         <div className="w-40 font-semibold">Quản lý</div>
         <div className="w-80">
           {pick(

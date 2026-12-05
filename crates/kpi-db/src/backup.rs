@@ -25,6 +25,7 @@ pub const TABLES: &[&str] = &[
     "calculation_history",
     "employee_allocation_percentages",
     "daily_employee_kpis",
+    "monthly_actuals",
     "audit_logs",
 ];
 

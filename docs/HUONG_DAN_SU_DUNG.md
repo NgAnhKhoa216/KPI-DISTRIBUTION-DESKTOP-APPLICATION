@@ -12,7 +12,7 @@ Quy tắc cố định: **QUẢN LÝ luôn nhận 100% target ngày của cửa 
 
 ## 2. Việc hằng tháng: 4 bước
 
-Thanh bên trái đánh số theo thứ tự làm việc. Chọn **Cửa hàng** và **Kỳ KPI** (tháng) ở thanh trên cùng. Bấm **+ Chi nhánh** cạnh ô cửa hàng để thêm chi nhánh mới (mã, tên, số phòng).
+Thanh bên trái đánh số theo thứ tự làm việc. Chọn **Cửa hàng** và **Kỳ KPI** (tháng) ở thanh trên cùng. Bấm **Chi nhánh…** cạnh ô cửa hàng để thêm chi nhánh mới (mã, tên, số phòng) hoặc xoá chi nhánh đang chọn.
 
 ![Tổng quan](huong-dan/tong-quan.png)
 
@@ -76,7 +76,22 @@ Chưa xác định được cột nào thì nhãn đỏ **chưa có**, và ứng
 
 Sheet `So do` đọc theo nhãn dòng (`Ca làm việc`, `Quản lý`, `Trưởng ca sáng/tối/khuya`, `PV (18h-4h)`…), cũng không phân biệt hoa/thường và dấu, nên thêm/bớt ca hay vị trí không cần sửa ứng dụng.
 
-## 4. Tra cứu
+## 4. Thực đạt cuối tháng (Tổng quan)
+
+Màn hình **Tổng quan** có bảng **Thực đạt cuối tháng**: chọn chỉ số (Số bill, Điểm Bia/TU…), gõ thực đạt của từng nhân viên rồi bấm Enter. App so với target tháng (tổng KPI ngày của phiên bản đã duyệt, chưa duyệt thì phiên bản mới nhất) và tô màu % đạt: xanh từ 100%, vàng từ 80%, đỏ dưới 80%. Dòng Quản lý là thực đạt cả cửa hàng, hiện thành 5 ô tóm tắt phía trên.
+
+## 5. Xoá dữ liệu
+
+Cái gì tạo được thì xoá được, luôn có hỏi xác nhận:
+
+- **Chi nhánh**: nút **Chi nhánh…** ở thanh trên. Xoá luôn nhân viên, các tháng và KPI của chi nhánh.
+- **Tháng**: nút **Xoá Tháng …** ở bước 1. Xoá cả KPI đã duyệt của tháng đó.
+- **Nhân viên**: nút **Xoá** ở màn hình Nhân viên, chỉ với người chưa có trong sơ đồ cây hay KPI; còn lại dùng **Ngừng**.
+- **Vai trò** chưa ai dùng (trừ QUẢN LÝ), **bản xem trước** KPI, **nhân viên nghỉ** (trước ngày 15).
+
+Xoá không hoàn tác được: nên **Sao lưu…** trước.
+
+## 6. Tra cứu
 
 **Xem KPI**: lọc theo phiên bản, ngày, mã NV, nhóm, ca, nhóm chỉ số. Bấm một dòng để so với target cửa hàng của ngày đó. Dòng QUẢN LÝ tô vàng.
 
@@ -86,14 +101,14 @@ Sheet `So do` đọc theo nhãn dòng (`Ca làm việc`, `Quản lý`, `Trưởn
 
 ![Nhân viên](huong-dan/nhan-vien.png)
 
-## 5. Cài đặt, sao lưu
+## 7. Cài đặt, sao lưu
 
 - **Cơ sở dữ liệu**: mặc định **CSDL tích hợp**. Chọn **PostgreSQL riêng** chỉ khi nhiều máy dùng chung một máy chủ.
 - **Sao lưu…**: ghi toàn bộ dữ liệu ra một file `.json`. Nên làm sau mỗi lần duyệt KPI tháng.
 - **Khôi phục…**: thay toàn bộ dữ liệu bằng file sao lưu (có hỏi xác nhận; file hỏng thì dữ liệu hiện tại giữ nguyên).
 - Gặp lỗi: gửi file log ở đường dẫn **Nhật ký (log)** trong màn hình Cài đặt.
 
-## 6. Lỗi thường gặp
+## 8. Lỗi thường gặp
 
 | Thông báo | Cách xử lý |
 |---|---|
