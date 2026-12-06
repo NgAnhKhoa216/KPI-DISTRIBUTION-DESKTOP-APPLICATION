@@ -147,7 +147,7 @@ function Shell() {
           {current === "monthly" && <Monthly go={setPage} />}
           {current === "daily" && <DailyKpi go={setPage} />}
           {current === "review" && <Review />}
-          {current === "export" && <ExportCenter />}
+          {current === "export" && <ExportCenter go={setPage} />}
           {current === "settings" && <SettingsPage />}
         </main>
       </div>

@@ -182,3 +182,25 @@ fn column_choice_and_moved_columns() {
     assert_eq!(col_letter(0), "A");
     assert_eq!(col_letter(27), "AB");
 }
+
+#[test]
+fn reads_month_end_results() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/kpi-nhan-vien-theo-thang.xlsx");
+    let res = read_month_results(&path).unwrap();
+    assert_eq!(res.store, "ICOOL Mẫu");
+    assert_eq!(res.month, chrono::NaiveDate::from_ymd_opt(2026, 11, 1));
+    // 22 people, 8 with no sales at all (security, cleaning, technicians...) are skipped
+    assert_eq!(res.rows.len(), 14);
+    let m = &res.rows[0];
+    assert_eq!(
+        (m.code.as_str(), m.sale.as_str(), m.name.as_str()),
+        ("nv01", "0001", "NHÂN VIÊN 01")
+    );
+    let v: std::collections::HashMap<_, _> = m.values.iter().cloned().collect();
+    assert_eq!(v["bill_count"], 1901.0);
+    assert_eq!(v["points_drink"], 9046.9);
+    assert_eq!(v["points_combo"], 8216.0);
+    assert_eq!(v["points_food"], 5128.9);
+    assert_eq!(v["points_gift"], 91.3);
+    assert!(read_month_results(&workbook()).is_err(), "the KPI workbook is not a result report");
+}

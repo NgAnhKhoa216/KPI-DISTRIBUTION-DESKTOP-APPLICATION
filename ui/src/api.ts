@@ -66,6 +66,21 @@ export type ActualRow = {
 };
 export type Actuals = { version: [number, string] | null; rows: ActualRow[] };
 
+/** One person of the month-end result report, matched to an employee of the store. */
+export type MonthResultRow = {
+  code: string;
+  sale: string;
+  name: string;
+  values: [keyof KpiValues, number][];
+  employee_id: number | null;
+};
+export type MonthResults = {
+  store: string;
+  /** "2026-11-01", from the report's Tháng column. */
+  month: string | null;
+  rows: MonthResultRow[];
+};
+
 export type PeriodRow = MonthlyParams & {
   id: number;
   store_id: number;
@@ -213,6 +228,7 @@ export type Settings = {
   data_dir: string;
   config_path: string;
   log_dir: string;
+  backup_dir: string;
 };
 export type ExportKind = "template" | "employee" | "summary";
 
@@ -254,6 +270,10 @@ export const api = {
     metric: keyof KpiValues,
     value: number | null,
   ) => invoke<void>("set_actual", { periodId, employeeId, metric, value }),
+  previewMonthResults: (periodId: number, path: string) =>
+    invoke<MonthResults>("preview_month_results", { periodId, path }),
+  importMonthResults: (periodId: number, path: string) =>
+    invoke<number>("import_month_results", { periodId, path }),
   copyPeriodSetup: (fromPeriodId: number, toPeriodId: number) =>
     invoke<void>("copy_period_setup", { fromPeriodId, toPeriodId }),
   getPeriod: (storeId: number, periodId: number) =>

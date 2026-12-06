@@ -58,7 +58,11 @@ export default function SettingsPage() {
   }
 
   async function restore() {
-    const path = await open({ multiple: false, filters: BACKUP_FILTER });
+    const path = await open({
+      multiple: false,
+      filters: BACKUP_FILTER,
+      defaultPath: s?.backup_dir,
+    });
     if (!path) return;
     const ok = await app.confirm({
       title: "Khôi phục từ bản sao lưu?",
@@ -163,6 +167,13 @@ export default function SettingsPage() {
           <p className="text-muted">
             Sao lưu toàn bộ dữ liệu ra một file .json. Khôi phục thay toàn bộ dữ
             liệu hiện tại bằng file đó.
+          </p>
+          <p className="rounded bg-ok/10 px-3 py-2 text-[13px] text-ok">
+            Tự động sao lưu mỗi lần mở và đóng ứng dụng (giữ 30 bản mới nhất)
+            vào thư mục Documents, nằm ngoài thư mục cài đặt nên cập nhật hay
+            cài lại ứng dụng đều không mất. Nếu sau khi cài lại dữ liệu trống,
+            ứng dụng tự nạp lại bản sao lưu mới nhất.
+            {s && <span className="mt-1 block break-all">{s.backup_dir}</span>}
           </p>
           <div className="flex items-center gap-3">
             <Button onClick={backup} busy={busy} disabled={!app.connected}>

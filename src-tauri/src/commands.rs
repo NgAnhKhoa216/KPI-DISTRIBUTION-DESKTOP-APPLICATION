@@ -70,6 +70,8 @@ pub struct Settings {
     pub data_dir: String,
     pub config_path: String,
     pub log_dir: String,
+    /// Automatic backups (Documents\Chia KPI\Sao luu tu dong).
+    pub backup_dir: String,
 }
 
 #[tauri::command]
@@ -82,6 +84,7 @@ pub async fn get_settings(app: AppHandle, st: State<'_, AppState>) -> Res<Settin
         data_dir: app.path().app_local_data_dir().map_err(s)?.display().to_string(),
         config_path: config::path(&dir).display().to_string(),
         log_dir: app.path().app_log_dir().map_err(s)?.display().to_string(),
+        backup_dir: crate::autobackup::dir(&app)?.display().to_string(),
     })
 }
 
@@ -532,4 +535,61 @@ pub async fn set_actual(st: State<'_, AppState>, period_id: i64, employee_id: i6
     db::set_actual(&pool(&st).await?, period_id, employee_id, &metric, value)
         .await
         .map_err(s)
+}
+
+#[derive(Serialize)]
+pub struct MonthResultsPreview {
+    store: String,
+    month: Option<NaiveDate>,
+    rows: Vec<MatchedResult>,
+}
+
+#[derive(Serialize)]
+pub struct MatchedResult {
+    #[serde(flatten)]
+    row: kpi_excel::MonthResultRow,
+    /// Employee of the period's store; `None` = not found, skipped on import.
+    employee_id: Option<i64>,
+}
+
+async fn month_results(p: &db::Pool, period_id: i64, path: PathBuf) -> Res<MonthResultsPreview> {
+    let f = tokio::task::spawn_blocking(move || kpi_excel::read_month_results(&path))
+        .await
+        .map_err(s)?
+        .map_err(s)?;
+    let people: Vec<_> = f.rows.iter().map(|r| (r.code.clone(), r.sale.clone())).collect();
+    let ids = db::match_employees(p, period_id, &people).await.map_err(s)?;
+    let rows = f
+        .rows
+        .into_iter()
+        .zip(ids)
+        .map(|(row, employee_id)| MatchedResult { row, employee_id })
+        .collect();
+    Ok(MonthResultsPreview {
+        store: f.store,
+        month: f.month,
+        rows,
+    })
+}
+
+/// Reads a month-end result report ("KPI nhân viên theo tháng") and matches its people.
+#[tauri::command]
+pub async fn preview_month_results(st: State<'_, AppState>, period_id: i64, path: PathBuf) -> Res<MonthResultsPreview> {
+    month_results(&pool(&st).await?, period_id, path).await
+}
+
+/// Saves the report's actual (TT) values as the month's Thực đạt; returns how many people.
+#[tauri::command]
+pub async fn import_month_results(st: State<'_, AppState>, period_id: i64, path: PathBuf) -> Res<usize> {
+    let p = pool(&st).await?;
+    let file = path_str(&path);
+    let preview = month_results(&p, period_id, path).await?;
+    let rows: Vec<_> = preview
+        .rows
+        .into_iter()
+        .filter_map(|r| Some((r.employee_id?, r.row.values)))
+        .collect();
+    db::save_actuals(&p, period_id, &rows).await.map_err(s)?;
+    log::info!("month-end results: {} people from {file}", rows.len());
+    Ok(rows.len())
 }
