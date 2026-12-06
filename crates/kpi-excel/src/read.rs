@@ -485,6 +485,8 @@ const RESULT_GROUPS: [(&str, &str); 5] = [
     ("Điểm THỨC ĂN", "points_food"),
     ("Điểm QUÀ TẶNG", "points_gift"),
 ];
+/// Single-column bonus points that count in Tổng điểm. Khen / Chê are left out on purpose.
+const RESULT_BONUS: [&str; 2] = ["Điểm bill thêm", "Điểm OUTSIDE"];
 
 /// Reads the first sheet of the month-end result report. Rows where every actual is 0 (staff
 /// without sales KPI such as security or cleaning) are left out.
@@ -523,6 +525,7 @@ pub fn read_month_results(path: &Path) -> Result<MonthResults> {
             "Không thấy cột TT (thực tế) của Số Bill / Điểm ... trong file".into(),
         ));
     }
+    let bonus: Vec<u32> = RESULT_BONUS.iter().filter_map(|l| col(l)).collect();
     let (name_col, sale_col, store_col, month_col) = (col("Nhân Viên"), col("Sale"), col("Chi nhánh"), col("Tháng"));
     let at = |row, c: Option<u32>| c.map(|c| text(cell(&r, row, c))).unwrap_or_default();
     let mut out = MonthResults {
@@ -541,13 +544,15 @@ pub fn read_month_results(path: &Path) -> Result<MonthResults> {
         if out.month.is_none() {
             out.month = NaiveDate::parse_from_str(&format!("1/{}", at(row, month_col)), "%d/%m/%Y").ok();
         }
-        let values: Vec<(String, f64)> = groups
-            .iter()
-            .map(|&(m, c)| (m.to_string(), number(cell(&r, row, c)).unwrap_or(0.0)))
-            .collect();
+        let val = |c| number(cell(&r, row, c)).unwrap_or(0.0);
+        let mut values: Vec<(String, f64)> = groups.iter().map(|&(m, c)| (m.to_string(), val(c))).collect();
         if values.iter().all(|(_, v)| *v == 0.0) {
             continue;
         }
+        // Tổng điểm = the four point groups + bill thêm + OUTSIDE (no khen / chê)
+        let total = values.iter().filter(|(m, _)| m.starts_with("points_")).map(|(_, v)| v).sum::<f64>()
+            + bonus.iter().map(|&c| val(c)).sum::<f64>();
+        values.push(("points_total".into(), (total * 100.0).round() / 100.0));
         out.rows.push(MonthResultRow {
             code,
             sale: at(row, sale_col),

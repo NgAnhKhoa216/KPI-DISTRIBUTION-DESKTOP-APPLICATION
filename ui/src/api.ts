@@ -62,7 +62,8 @@ export type ActualRow = {
   name: string;
   role: string;
   target: KpiValues | null;
-  actual: Partial<Record<keyof KpiValues, number>>;
+  /** KpiValues fields plus points_total (Tổng điểm). */
+  actual: Partial<Record<keyof KpiValues | "points_total", number>>;
 };
 export type Actuals = { version: [number, string] | null; rows: ActualRow[] };
 
@@ -71,7 +72,7 @@ export type MonthResultRow = {
   code: string;
   sale: string;
   name: string;
-  values: [keyof KpiValues, number][];
+  values: [keyof KpiValues | "points_total", number][];
   employee_id: number | null;
 };
 export type MonthResults = {
@@ -267,7 +268,7 @@ export const api = {
   setActual: (
     periodId: number,
     employeeId: number,
-    metric: keyof KpiValues,
+    metric: keyof KpiValues | "points_total",
     value: number | null,
   ) => invoke<void>("set_actual", { periodId, employeeId, metric, value }),
   previewMonthResults: (periodId: number, path: string) =>

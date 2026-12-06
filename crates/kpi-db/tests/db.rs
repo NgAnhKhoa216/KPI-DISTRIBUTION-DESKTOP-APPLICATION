@@ -547,10 +547,17 @@ async fn monthly_actuals_against_kpi(pool: PgPool) {
         ids,
         vec![Some(manager.employee_id), Some(manager.employee_id), None, Some(other.employee_id)]
     );
-    let vals = vec![("bill_count".to_string(), 1901.0), ("points_gift".to_string(), 91.3)];
+    let vals = vec![
+        ("bill_count".to_string(), 1901.0),
+        ("points_gift".to_string(), 91.3),
+        ("points_total".to_string(), 22581.19),
+    ];
     save_actuals(&pool, nov, &[(manager.employee_id, vals)]).await.unwrap();
     let got = &get_actuals(&pool, nov).await.unwrap().rows[0].actual;
-    assert_eq!((got["bill_count"], got["points_gift"]), (1901.0, 91.3));
+    assert_eq!(
+        (got["bill_count"], got["points_gift"], got["points_total"]),
+        (1901.0, 91.3, 22581.19)
+    );
     let bad = vec![("bill_count".to_string(), -1.0)];
     assert!(save_actuals(&pool, nov, &[(manager.employee_id, bad)]).await.is_err());
 }

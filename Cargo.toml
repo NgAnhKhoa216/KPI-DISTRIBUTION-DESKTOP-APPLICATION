@@ -4,7 +4,7 @@ members = ["crates/kpi-engine", "crates/kpi-db", "crates/kpi-excel", "src-tauri"
 
 [workspace.package]
 edition = "2021"
-version = "0.11.1"
+version = "0.12.0"
 license = "UNLICENSED"
 
 [workspace.dependencies]

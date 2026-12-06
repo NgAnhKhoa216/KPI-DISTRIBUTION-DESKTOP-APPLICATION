@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, METRICS, type MonthResults } from "../api";
+import { api, type MonthResults } from "../api";
 import { useApp } from "../app-context";
 import { num } from "../format";
 import { EXCEL_FILTER } from "../pages/Monthly";
+import { ACTUAL_METRICS } from "./Actuals";
 import { Badge, Button, Panel } from "./ui";
 
-const label = (m: string) => METRICS.find((x) => x.key === m)?.label ?? m;
+const label = (m: string) =>
+  ACTUAL_METRICS.find((x) => x.key === m)?.label ?? m;
 
 /** Nhập file "KPI nhân viên theo tháng": its TT (thực tế) columns become the month's Thực đạt. */
 export function MonthResultsImport({ onDone }: { onDone: () => void }) {
@@ -78,7 +80,7 @@ export function MonthResultsImport({ onDone }: { onDone: () => void }) {
       {!file ? (
         <p className="p-4 text-muted">
           Chọn file "KPI nhân viên theo tháng" (báo cáo có cột KH / TT / %). Cột
-          TT của Số bill và các nhóm điểm sẽ thành số Thực đạt tháng{" "}
+          TT của Số bill, các nhóm điểm và Tổng điểm sẽ thành số Thực đạt tháng{" "}
           {ym(period.month)} ở Tổng quan, thay cho nhập tay. Nhân viên khớp theo
           cột Sale của file (so với mã Sale hoặc mã NV trong app).
         </p>

@@ -202,5 +202,8 @@ fn reads_month_end_results() {
     assert_eq!(v["points_combo"], 8216.0);
     assert_eq!(v["points_food"], 5128.9);
     assert_eq!(v["points_gift"], 91.3);
+    // 9046.9 + 8216 + 5128.9 + 91.3 + bill thêm 79.5 + OUTSIDE 8.59; the report's 22581.19
+    // also counts khen (10), which is left out
+    assert_eq!(v["points_total"], 22571.19);
     assert!(read_month_results(&workbook()).is_err(), "the KPI workbook is not a result report");
 }
