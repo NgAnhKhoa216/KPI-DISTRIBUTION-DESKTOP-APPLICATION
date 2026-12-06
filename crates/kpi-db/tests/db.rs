@@ -528,10 +528,25 @@ async fn monthly_actuals_against_kpi(pool: PgPool) {
     set_actual(&pool, nov, manager.employee_id, "bill_count", None).await.unwrap();
     assert!(get_actuals(&pool, nov).await.unwrap().rows[0].actual.is_empty());
 
-    // month-end result file: codes match case-insensitively, unknown people are reported
-    let people = [(manager.code.to_uppercase(), String::new()), ("nobody".into(), "9999".into())];
+    // month-end result file: the Sale column decides (leading zeros ignored), Mã NV is the
+    // fallback, unknown people are reported
+    let sale: String = sqlx::query_scalar("select sale_code from employees where id = $1")
+        .bind(manager.employee_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let other = &a.rows[1];
+    let people = [
+        ("wrong-code".into(), format!("00{sale}")),
+        (manager.code.to_uppercase(), String::new()),
+        ("nobody".into(), "9999".into()),
+        (manager.code.clone(), other.code.clone()), // Sale typed as the app's employee code
+    ];
     let ids = match_employees(&pool, nov, &people).await.unwrap();
-    assert_eq!(ids, vec![Some(manager.employee_id), None]);
+    assert_eq!(
+        ids,
+        vec![Some(manager.employee_id), Some(manager.employee_id), None, Some(other.employee_id)]
+    );
     let vals = vec![("bill_count".to_string(), 1901.0), ("points_gift".to_string(), 91.3)];
     save_actuals(&pool, nov, &[(manager.employee_id, vals)]).await.unwrap();
     let got = &get_actuals(&pool, nov).await.unwrap().rows[0].actual;
