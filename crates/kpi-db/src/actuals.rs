@@ -136,26 +136,28 @@ pub async fn set_actual(pool: &PgPool, period_id: i64, employee_id: i64, metric:
     Ok(())
 }
 
-/// Employee of the period's store for each (code, sale code) of an imported file: the code
-/// compares case-insensitively, the sale code is the fallback. `None` = not in this store.
+/// Employee of the period's store for each (code, sale code) of an imported file. The file's
+/// Sale column decides first: it matches the employee's sale code or code exactly (only case
+/// and spaces ignored; "0150" is not "150"); the file's Mã NV is the fallback. `None` = not in this store.
 pub async fn match_employees(pool: &PgPool, period_id: i64, people: &[(String, String)]) -> Result<Vec<Option<i64>>> {
     let staff: Vec<(i64, String, String)> = sqlx::query_as(
-        "select e.id, lower(e.code), e.sale_code from employees e
+        "select e.id, e.code, e.sale_code from employees e
          join monthly_kpi_periods p on p.store_id = e.store_id where p.id = $1",
     )
     .bind(period_id)
     .fetch_all(pool)
     .await?;
+    let norm = |s: &str| s.trim().to_lowercase();
+    let matches = |key: &str, field: &str| !key.is_empty() && norm(field) == key;
     Ok(people
         .iter()
         .map(|(code, sale)| {
-            let code = code.trim().to_lowercase();
-            let sale = sale.trim();
+            let (code, sale) = (norm(code), norm(sale));
             staff
                 .iter()
-                .find(|(_, c, _)| *c == code)
-                .or_else(|| staff.iter().find(|(_, _, s)| !sale.is_empty() && s == sale))
-                .map(|(id, ..)| *id)
+                .find(|(_, c, s)| matches(&sale, s) || matches(&sale, c))
+                .or_else(|| staff.iter().find(|(_, c, _)| matches(&code, c)))
+                .map(|e| e.0)
         })
         .collect())
 }

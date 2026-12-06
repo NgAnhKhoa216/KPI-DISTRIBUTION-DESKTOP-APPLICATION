@@ -80,7 +80,7 @@ export function MonthResultsImport({ onDone }: { onDone: () => void }) {
           Chọn file "KPI nhân viên theo tháng" (báo cáo có cột KH / TT / %). Cột
           TT của Số bill và các nhóm điểm sẽ thành số Thực đạt tháng{" "}
           {ym(period.month)} ở Tổng quan, thay cho nhập tay. Nhân viên khớp theo
-          mã NV (hoặc mã Sale).
+          cột Sale của file (so với mã Sale hoặc mã NV trong app).
         </p>
       ) : (
         <div className="flex flex-col gap-3 p-4">
