@@ -312,6 +312,16 @@ async fn backup_restore_round_trip(pool: PgPool) {
     }
     let old = file.replacen("\"schema_version\" : ", "\"schema_version\" : 1", 1);
     assert!(restore(&pool, &old).await.unwrap_err().to_string().contains("phiên bản"));
+
+    // a backup from an older app version (no monthly_actuals table, no rooms column) still restores
+    let mut v: serde_json::Value = serde_json::from_str(&file).unwrap();
+    v["schema_version"] = 1.into();
+    v["tables"].as_object_mut().unwrap().remove("monthly_actuals");
+    for s in v["tables"]["stores"].as_array_mut().unwrap() {
+        s.as_object_mut().unwrap().remove("rooms");
+    }
+    restore(&pool, &v.to_string()).await.unwrap();
+    assert_eq!(load_kpis(&pool, calc.id).await.unwrap(), before, "old backup restored");
 }
 
 /// The backup table list covers every table of the schema.
@@ -517,4 +527,15 @@ async fn monthly_actuals_against_kpi(pool: PgPool) {
     assert_eq!(get_actuals(&pool, nov).await.unwrap().rows[0].actual["bill_count"], 1500.0);
     set_actual(&pool, nov, manager.employee_id, "bill_count", None).await.unwrap();
     assert!(get_actuals(&pool, nov).await.unwrap().rows[0].actual.is_empty());
+
+    // month-end result file: codes match case-insensitively, unknown people are reported
+    let people = [(manager.code.to_uppercase(), String::new()), ("nobody".into(), "9999".into())];
+    let ids = match_employees(&pool, nov, &people).await.unwrap();
+    assert_eq!(ids, vec![Some(manager.employee_id), None]);
+    let vals = vec![("bill_count".to_string(), 1901.0), ("points_gift".to_string(), 91.3)];
+    save_actuals(&pool, nov, &[(manager.employee_id, vals)]).await.unwrap();
+    let got = &get_actuals(&pool, nov).await.unwrap().rows[0].actual;
+    assert_eq!((got["bill_count"], got["points_gift"]), (1901.0, 91.3));
+    let bad = vec![("bill_count".to_string(), -1.0)];
+    assert!(save_actuals(&pool, nov, &[(manager.employee_id, bad)]).await.is_err());
 }

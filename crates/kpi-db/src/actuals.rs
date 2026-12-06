@@ -135,3 +135,51 @@ pub async fn set_actual(pool: &PgPool, period_id: i64, employee_id: i64, metric:
     }
     Ok(())
 }
+
+/// Employee of the period's store for each (code, sale code) of an imported file: the code
+/// compares case-insensitively, the sale code is the fallback. `None` = not in this store.
+pub async fn match_employees(pool: &PgPool, period_id: i64, people: &[(String, String)]) -> Result<Vec<Option<i64>>> {
+    let staff: Vec<(i64, String, String)> = sqlx::query_as(
+        "select e.id, lower(e.code), e.sale_code from employees e
+         join monthly_kpi_periods p on p.store_id = e.store_id where p.id = $1",
+    )
+    .bind(period_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(people
+        .iter()
+        .map(|(code, sale)| {
+            let code = code.trim().to_lowercase();
+            let sale = sale.trim();
+            staff
+                .iter()
+                .find(|(_, c, _)| *c == code)
+                .or_else(|| staff.iter().find(|(_, _, s)| !sale.is_empty() && s == sale))
+                .map(|(id, ..)| *id)
+        })
+        .collect())
+}
+
+/// Writes imported actuals in one transaction; metrics not in `rows` keep their values.
+pub async fn save_actuals(pool: &PgPool, period_id: i64, rows: &[(i64, Vec<(String, f64)>)]) -> Result<()> {
+    let mut tx = pool.begin().await?;
+    for (employee_id, values) in rows {
+        for (metric, v) in values {
+            if !ACTUAL_METRICS.contains(&metric.as_str()) || !v.is_finite() || *v < 0.0 {
+                return Err(Error::Invalid(format!("Giá trị {metric} = {v} không hợp lệ")));
+            }
+            sqlx::query(
+                "insert into monthly_actuals (period_id, employee_id, metric, value) values ($1, $2, $3, $4)
+                 on conflict (period_id, employee_id, metric) do update set value = excluded.value",
+            )
+            .bind(period_id)
+            .bind(employee_id)
+            .bind(metric)
+            .bind(v)
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(())
+}

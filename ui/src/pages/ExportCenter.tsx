@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { api, type EmployeeRow, type ExportKind } from "../api";
 import { useApp } from "../app-context";
+import type { PageId } from "../App";
+import { MonthResultsImport } from "../components/MonthResultsImport";
 import {
   Button,
   Empty,
@@ -35,7 +37,7 @@ const KINDS: { kind: ExportKind; title: string; text: string; file: string }[] =
     },
   ];
 
-export default function ExportCenter() {
+export default function ExportCenter({ go }: { go: (p: PageId) => void }) {
   const app = useApp();
   const v = app.view;
   const calcs = v?.calculations ?? [];
@@ -55,11 +57,15 @@ export default function ExportCenter() {
 
   if (!v)
     return app.loadingView ? <Loading /> : <Empty title="Chưa có kỳ KPI" />;
+  const importer = <MonthResultsImport onDone={() => go("dashboard")} />;
   if (!chosen)
     return (
-      <Empty title="Chưa có KPI để xuất">
-        Tạo KPI ở bước 3 "Tạo &amp; duyệt KPI".
-      </Empty>
+      <>
+        <Empty title="Chưa có KPI để xuất">
+          Tạo KPI ở bước 3 "Tạo &amp; duyệt KPI".
+        </Empty>
+        {importer}
+      </>
     );
 
   async function run(kind: ExportKind, base: string) {
@@ -144,6 +150,7 @@ export default function ExportCenter() {
           </Panel>
         ))}
       </div>
+      {importer}
     </>
   );
 }

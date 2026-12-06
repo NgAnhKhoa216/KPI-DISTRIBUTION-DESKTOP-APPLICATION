@@ -458,3 +458,102 @@ fn parse_employees(r: &Range<Data>) -> Vec<Employee> {
     }
     out
 }
+
+/// One employee of the month-end result report ("BÁO CÁO KPI NHÂN VIÊN THEO THÁNG").
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MonthResultRow {
+    pub code: String,
+    pub sale: String,
+    pub name: String,
+    /// Actual (TT) value by `kpi_db::ACTUAL_METRICS` name, for the groups found in the file.
+    pub values: Vec<(String, f64)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MonthResults {
+    pub store: String,
+    /// First day of the month the report is for, from its "Tháng" column ("11/2026").
+    pub month: Option<NaiveDate>,
+    pub rows: Vec<MonthResultRow>,
+}
+
+/// Report group header → actual metric. Each group has KH / TT / % sub-columns; TT is the actual.
+const RESULT_GROUPS: [(&str, &str); 5] = [
+    ("Số Bill", "bill_count"),
+    ("Điểm BIA / THỨC UỐNG", "points_drink"),
+    ("Điểm COMBO", "points_combo"),
+    ("Điểm THỨC ĂN", "points_food"),
+    ("Điểm QUÀ TẶNG", "points_gift"),
+];
+
+/// Reads the first sheet of the month-end result report. Rows where every actual is 0 (staff
+/// without sales KPI such as security or cleaning) are left out.
+pub fn read_month_results(path: &Path) -> Result<MonthResults> {
+    let mut wb = open(path)?;
+    let first = wb
+        .sheet_names()
+        .first()
+        .cloned()
+        .ok_or(Error::MissingSheet("KPI nhân viên tháng".into()))?;
+    let r = wb.worksheet_range(&first).map_err(|e| Error::Open(e.to_string()))?;
+    let (start, end) = match (r.start(), r.end()) {
+        (Some(s), Some(e)) => (s, e),
+        _ => return Err(Error::Layout("File kết quả cuối tháng trống".into())),
+    };
+    let not_report =
+        || Error::Layout("Không thấy dòng tiêu đề có cột \"Mã NV\": đây không phải file kết quả KPI nhân viên theo tháng".into());
+    let (head, code_col) = (start.0..=end.0.min(start.0 + 30))
+        .find_map(|row| {
+            (start.1..=end.1)
+                .find(|&c| key(&text(cell(&r, row, c))) == "ma nv")
+                .map(|c| (row, c))
+        })
+        .ok_or_else(not_report)?;
+    let col = |label: &str| (start.1..=end.1).find(|&c| key(&text(cell(&r, head, c))) == key(label));
+    let mut groups = Vec::new();
+    for (label, metric) in RESULT_GROUPS {
+        let Some(g) = col(label) else { continue };
+        // TT sits in the row below, within the group's merged KH/TT/% cells
+        if let Some(tt) = (g..g + 3).find(|&c| key(&text(cell(&r, head + 1, c))) == "tt") {
+            groups.push((metric, tt));
+        }
+    }
+    if groups.is_empty() {
+        return Err(Error::Layout(
+            "Không thấy cột TT (thực tế) của Số Bill / Điểm ... trong file".into(),
+        ));
+    }
+    let (name_col, sale_col, store_col, month_col) = (col("Nhân Viên"), col("Sale"), col("Chi nhánh"), col("Tháng"));
+    let at = |row, c: Option<u32>| c.map(|c| text(cell(&r, row, c))).unwrap_or_default();
+    let mut out = MonthResults {
+        store: String::new(),
+        month: None,
+        rows: Vec::new(),
+    };
+    for row in head + 2..=end.0 {
+        let code = text(cell(&r, row, code_col));
+        if code.is_empty() {
+            continue;
+        }
+        if out.store.is_empty() {
+            out.store = at(row, store_col);
+        }
+        if out.month.is_none() {
+            out.month = NaiveDate::parse_from_str(&format!("1/{}", at(row, month_col)), "%d/%m/%Y").ok();
+        }
+        let values: Vec<(String, f64)> = groups
+            .iter()
+            .map(|&(m, c)| (m.to_string(), number(cell(&r, row, c)).unwrap_or(0.0)))
+            .collect();
+        if values.iter().all(|(_, v)| *v == 0.0) {
+            continue;
+        }
+        out.rows.push(MonthResultRow {
+            code,
+            sale: at(row, sale_col),
+            name: at(row, name_col),
+            values,
+        });
+    }
+    Ok(out)
+}

@@ -1,6 +1,7 @@
 //! Chia KPI desktop app: Tauri 2 shell over kpi-engine (calculations), kpi-db (PostgreSQL) and
 //! kpi-excel (import/export). The React UI only displays what these commands return.
 
+mod autobackup;
 mod commands;
 mod config;
 mod embedded;
@@ -42,7 +43,11 @@ pub fn run() {
                     Ok(dir) => config::load(&dir).database_url,
                     Err(_) => String::new(),
                 };
-                *guard = commands::open(&handle, &handle.state::<AppState>(), &url).await.ok();
+                let pool = commands::open(&handle, &handle.state::<AppState>(), &url).await.ok();
+                if let Some(p) = &pool {
+                    autobackup::on_start(&handle, p, url.is_empty()).await;
+                }
+                *guard = pool;
             });
             Ok(())
         })
@@ -69,6 +74,8 @@ pub fn run() {
             commands::delete_calculation,
             commands::get_actuals,
             commands::set_actual,
+            commands::preview_month_results,
+            commands::import_month_results,
             commands::get_period,
             commands::preview_allocation,
             commands::save_period_setup,
@@ -90,6 +97,13 @@ pub fn run() {
             if let RunEvent::Exit = event {
                 let st = handle.state::<AppState>();
                 tauri::async_runtime::block_on(async {
+                    // try_read: never wait at exit for a connection still being made
+                    if let Some(pool) = st.pool.try_read().ok().and_then(|g| g.clone()) {
+                        match autobackup::write(handle, &pool).await {
+                            Ok(p) => log::info!("automatic backup: {}", p.display()),
+                            Err(e) => log::error!("automatic backup failed: {e}"),
+                        }
+                    }
                     if let Some(pg) = st.embedded.lock().await.take() {
                         match pg.stop().await {
                             Ok(()) => log::info!("built-in PostgreSQL stopped"),

@@ -80,6 +80,8 @@ Sheet `So do` đọc theo nhãn dòng (`Ca làm việc`, `Quản lý`, `Trưởn
 
 Màn hình **Tổng quan** có bảng **Thực đạt cuối tháng**: chọn chỉ số (Số bill, Điểm Bia/TU…), gõ thực đạt của từng nhân viên rồi bấm Enter. App so với target tháng (tổng KPI ngày của phiên bản đã duyệt, chưa duyệt thì phiên bản mới nhất) và tô màu % đạt: xanh từ 100%, vàng từ 80%, đỏ dưới 80%. Dòng Quản lý là thực đạt cả cửa hàng, hiện thành 5 ô tóm tắt phía trên.
 
+**Nhập từ file thay cho gõ tay**: ở màn **Xuất Excel**, mục **Nhập file kết quả cuối tháng**, bấm **Chọn file…** và chọn file báo cáo "KPI nhân viên theo tháng" (có các cột KH / TT / %). App lấy cột **TT** của Số Bill, Điểm BIA / THỨC UỐNG, Điểm COMBO, Điểm THỨC ĂN, Điểm QUÀ TẶNG, khớp nhân viên theo **Mã NV** (không khớp thì theo mã Sale) và hiện bảng xem trước. Người không có trong chi nhánh bị gạch, sẽ bỏ qua; người toàn số 0 (bảo vệ, tạp vụ…) không được nhập. Bấm **Lưu vào Thực đạt**: số vào thẳng bảng Thực đạt của tháng đang chọn và app chuyển về Tổng quan. File khác tháng với kỳ đang chọn thì app hỏi lại trước khi lưu. Nhập lại file khác sẽ ghi đè các số này; các ô SL (sản lượng) gõ tay vẫn giữ nguyên.
+
 ## 5. Xoá dữ liệu
 
 Cái gì tạo được thì xoá được, luôn có hỏi xác nhận:
@@ -104,8 +106,10 @@ Xoá không hoàn tác được: nên **Sao lưu…** trước.
 ## 7. Cài đặt, sao lưu
 
 - **Cơ sở dữ liệu**: mặc định **CSDL tích hợp**. Chọn **PostgreSQL riêng** chỉ khi nhiều máy dùng chung một máy chủ.
-- **Sao lưu…**: ghi toàn bộ dữ liệu ra một file `.json`. Nên làm sau mỗi lần duyệt KPI tháng.
-- **Khôi phục…**: thay toàn bộ dữ liệu bằng file sao lưu (có hỏi xác nhận; file hỏng thì dữ liệu hiện tại giữ nguyên).
+- **Tự động sao lưu**: mỗi lần mở và đóng app, toàn bộ dữ liệu được ghi ra `Documents\Chia KPI\Sao luu tu dong` (giữ 30 bản mới nhất; không có gì thay đổi thì không ghi thêm). Thư mục này nằm ngoài thư mục của app nên **cập nhật bản mới, cài lại, kể cả gỡ app đều không mất**. Mở app mà CSDL tích hợp đang trống (máy mới cài lại, hoặc lúc gỡ đã chọn xoá dữ liệu app) thì app tự nạp lại bản sao lưu mới nhất.
+- Chuyển sang máy khác: chép thư mục `Documents\Chia KPI` sang máy mới trước khi mở app lần đầu, hoặc dùng **Khôi phục…**.
+- **Sao lưu…**: ghi toàn bộ dữ liệu ra một file `.json` ở nơi bạn chọn (ví dụ USB, Google Drive).
+- **Khôi phục…**: thay toàn bộ dữ liệu bằng file sao lưu (có hỏi xác nhận; file hỏng thì dữ liệu hiện tại giữ nguyên). File sao lưu từ bản app cũ hơn vẫn khôi phục được.
 - Gặp lỗi: gửi file log ở đường dẫn **Nhật ký (log)** trong màn hình Cài đặt.
 
 ## 8. Lỗi thường gặp

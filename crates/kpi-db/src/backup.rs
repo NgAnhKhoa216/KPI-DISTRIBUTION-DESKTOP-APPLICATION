@@ -1,7 +1,8 @@
 //! Backup / restore of the whole database as one JSON file, without pg_dump on the user's PC.
 //!
 //! The JSON is built and parsed by PostgreSQL itself (`json_agg` / `json_populate_recordset`), so
-//! double precision values round-trip exactly. A backup restores only into the same schema version.
+//! double precision values round-trip exactly. A backup restores into the same or a newer schema
+//! version (an update never loses a backup), never into an older one.
 
 use crate::{Error, Result};
 use sqlx::PgPool;
@@ -74,9 +75,11 @@ pub async fn restore(pool: &PgPool, content: &str) -> Result<()> {
         return Err(Error::Backup("file không phải bản sao lưu Chia KPI".into()));
     }
     let current = schema_version(pool).await?;
-    if version != Some(current) {
+    // an older backup (made before an update) restores too: columns and tables added since
+    // then are missing from it and take their defaults
+    if version.is_none_or(|v| v > current) {
         return Err(Error::Backup(format!(
-            "bản sao lưu thuộc phiên bản cấu trúc {}, CSDL hiện tại là {current}",
+            "bản sao lưu thuộc phiên bản cấu trúc {}, mới hơn CSDL hiện tại ({current}): hãy cập nhật ứng dụng trước",
             version.unwrap_or(0)
         )));
     }
@@ -85,13 +88,25 @@ pub async fn restore(pool: &PgPool, content: &str) -> Result<()> {
         .execute(&mut *tx)
         .await?;
     for t in TABLES {
-        sqlx::query(&format!(
-            "insert into {t} overriding system value \
-             select * from json_populate_recordset(null::{t}, $1::json->'tables'->'{t}')"
-        ))
+        let cols: Vec<String> = sqlx::query_scalar(
+            "select quote_ident(column_name) from information_schema.columns \
+             where table_schema = current_schema() and table_name = $1 \
+               and ($2::jsonb->'tables'->$1->0) ? column_name order by ordinal_position",
+        )
+        .bind(t)
         .bind(content)
-        .execute(&mut *tx)
+        .fetch_all(&mut *tx)
         .await?;
+        if !cols.is_empty() {
+            let cols = cols.join(", ");
+            sqlx::query(&format!(
+                "insert into {t} ({cols}) overriding system value \
+                 select {cols} from json_populate_recordset(null::{t}, $1::json->'tables'->'{t}')"
+            ))
+            .bind(content)
+            .execute(&mut *tx)
+            .await?;
+        }
         // identity continues after the restored ids
         let has_id: bool = sqlx::query_scalar(
             "select exists (select 1 from information_schema.columns \
