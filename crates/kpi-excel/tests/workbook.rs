@@ -189,8 +189,9 @@ fn reads_month_end_results() {
     let res = read_month_results(&path).unwrap();
     assert_eq!(res.store, "ICOOL Mẫu");
     assert_eq!(res.month, chrono::NaiveDate::from_ymd_opt(2026, 11, 1));
-    // 22 people, 8 with no sales at all (security, cleaning, technicians...) are skipped
-    assert_eq!(res.rows.len(), 14);
+    // 22 people; 4 with no points at all (technicians, reception) are skipped, security and
+    // cleaning staff only have Tổng điểm (khen)
+    assert_eq!(res.rows.len(), 18);
     let m = &res.rows[0];
     assert_eq!(
         (m.code.as_str(), m.sale.as_str(), m.name.as_str()),
@@ -202,5 +203,6 @@ fn reads_month_end_results() {
     assert_eq!(v["points_combo"], 8216.0);
     assert_eq!(v["points_food"], 5128.9);
     assert_eq!(v["points_gift"], 91.3);
+    assert_eq!(v["points_total"], 22581.19, "report total, bonus points included");
     assert!(read_month_results(&workbook()).is_err(), "the KPI workbook is not a result report");
 }

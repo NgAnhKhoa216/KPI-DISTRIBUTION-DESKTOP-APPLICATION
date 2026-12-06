@@ -478,12 +478,13 @@ pub struct MonthResults {
 }
 
 /// Report group header → actual metric. Each group has KH / TT / % sub-columns; TT is the actual.
-const RESULT_GROUPS: [(&str, &str); 5] = [
+const RESULT_GROUPS: [(&str, &str); 6] = [
     ("Số Bill", "bill_count"),
     ("Điểm BIA / THỨC UỐNG", "points_drink"),
     ("Điểm COMBO", "points_combo"),
     ("Điểm THỨC ĂN", "points_food"),
     ("Điểm QUÀ TẶNG", "points_gift"),
+    ("Tổng điểm", "points_total"),
 ];
 
 /// Reads the first sheet of the month-end result report. Rows where every actual is 0 (staff

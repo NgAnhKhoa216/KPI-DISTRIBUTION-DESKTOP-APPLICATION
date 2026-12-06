@@ -6,12 +6,15 @@ use serde::Serialize;
 use sqlx::{PgPool, Row};
 use std::collections::BTreeMap;
 
-pub const ACTUAL_METRICS: [&str; 9] = [
+/// KpiValues field names, plus `points_total` (Tổng điểm: no KPI field, its target is the sum of
+/// the four point targets).
+pub const ACTUAL_METRICS: [&str; 10] = [
     "bill_count",
     "points_drink",
     "points_combo",
     "points_gift",
     "points_food",
+    "points_total",
     "qty_drink",
     "qty_combo",
     "qty_gift",

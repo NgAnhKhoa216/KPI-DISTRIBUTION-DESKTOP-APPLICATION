@@ -11,19 +11,48 @@ import { useApp } from "../app-context";
 import { num } from "../format";
 import { Badge, Empty, Input, Panel } from "./ui";
 
-type Key = keyof KpiValues;
+type Key = keyof KpiValues | "points_total";
+const POINTS: (keyof KpiValues)[] = [
+  "points_drink",
+  "points_combo",
+  "points_gift",
+  "points_food",
+];
+/** METRICS with Tổng điểm after Điểm Thức ăn. */
+export const ACTUAL_METRICS: { key: Key; label: string }[] = [
+  ...METRICS.filter((m) => m.group !== "qty"),
+  { key: "points_total", label: "Tổng điểm" },
+  ...METRICS.filter((m) => m.group === "qty"),
+];
 const HEADLINE: Key[] = [
   "bill_count",
   "points_drink",
   "points_combo",
   "points_gift",
   "points_food",
+  "points_total",
 ];
+const labelOf = (k: Key) => ACTUAL_METRICS.find((m) => m.key === k)!.label;
+
+/** Tổng điểm target = the four point targets, like the report's KH. */
+const targetOf = (r: ActualRow, k: Key) =>
+  !r.target
+    ? undefined
+    : k === "points_total"
+      ? POINTS.reduce((s, p) => s + r.target![p], 0)
+      : r.target[k];
+/** Tổng điểm as stored (the report's TT, bonus points included), else the four points summed. */
+const actualOf = (r: ActualRow, k: Key) => {
+  if (k !== "points_total" || r.actual.points_total !== undefined)
+    return r.actual[k];
+  const typed = POINTS.filter((p) => r.actual[p] !== undefined);
+  return typed.length ? typed.reduce((s, p) => s + r.actual[p]!, 0) : undefined;
+};
 
 /** % achieved, or null when there is no target to compare with. */
 const ratio = (r: ActualRow, k: Key) => {
-  const t = r.target?.[k];
-  const a = r.actual[k];
+  const t = targetOf(r, k);
+  const a = actualOf(r, k);
   return t && a !== undefined ? a / t : null;
 };
 /** "1.500" and "1.500,5" (Vietnamese grouping) as well as "1500.5". */
@@ -77,7 +106,7 @@ export function Actuals({ periodId }: { periodId: number }) {
     const value = raw.trim() === "" ? null : parseVn(raw);
     if (value !== null && (!Number.isFinite(value) || value < 0))
       return app.fail("Thực đạt phải là số không âm");
-    if (value === (r.actual[metric] ?? null)) return;
+    if (value === (actualOf(r, metric) ?? null)) return;
     try {
       await api.setActual(periodId, r.employee_id, metric, value);
       await load();
@@ -98,11 +127,11 @@ export function Actuals({ periodId }: { periodId: number }) {
     );
 
   const store = data.rows.find((r) => isManagerRole(r.role));
-  const label = METRICS.find((m) => m.key === metric)!.label;
+  const label = labelOf(metric);
   return (
     <>
       {store && (
-        <div className="mb-4 grid grid-cols-5 gap-3">
+        <div className="mb-4 grid grid-cols-6 gap-3">
           {HEADLINE.map((k) => {
             const p = ratio(store, k);
             return (
@@ -111,19 +140,17 @@ export function Actuals({ periodId }: { periodId: number }) {
                 onClick={() => setMetric(k)}
                 className={`rounded-lg border bg-white px-4 py-3 text-left transition-colors ${metric === k ? "border-act ring-2 ring-act/15" : "border-line hover:border-act/40"}`}
               >
-                <div className="text-[12px] text-muted">
-                  {METRICS.find((m) => m.key === k)!.label}
-                </div>
+                <div className="text-[12px] text-muted">{labelOf(k)}</div>
                 <div
                   className={`mt-1 text-[22px] tabular-nums font-semibold ${p === null ? "text-ink" : text(p)}`}
                 >
                   {p === null ? "–" : `${num(p * 100, 1)}%`}
                 </div>
                 <div className="text-[12px] text-muted tabular-nums">
-                  {store.actual[k] !== undefined
-                    ? num(store.actual[k]!, 0)
+                  {actualOf(store, k) !== undefined
+                    ? num(actualOf(store, k)!, 0)
                     : "chưa nhập"}{" "}
-                  / {num(store.target?.[k] ?? 0, 0)}
+                  / {num(targetOf(store, k) ?? 0, 0)}
                 </div>
               </button>
             );
@@ -151,7 +178,7 @@ export function Actuals({ periodId }: { periodId: number }) {
           role="tablist"
           aria-label="Chỉ số"
         >
-          {METRICS.map((m) => (
+          {ACTUAL_METRICS.map((m) => (
             <button
               key={m.key}
               role="tab"
@@ -188,14 +215,14 @@ export function Actuals({ periodId }: { periodId: number }) {
                   </div>
                 </td>
                 <td className="num px-4 py-1.5">
-                  {r.target ? num(r.target[metric], 1) : "–"}
+                  {r.target ? num(targetOf(r, metric)!, 1) : "–"}
                 </td>
                 <td className="px-4 py-1.5 text-right">
                   <Input
-                    key={`${r.employee_id}-${metric}-${r.actual[metric] ?? ""}`}
+                    key={`${r.employee_id}-${metric}-${actualOf(r, metric) ?? ""}`}
                     aria-label={`Thực đạt ${label} của ${r.name}`}
                     inputMode="decimal"
-                    defaultValue={r.actual[metric] ?? ""}
+                    defaultValue={actualOf(r, metric) ?? ""}
                     placeholder="Nhập"
                     onBlur={(e) => void save(r, e.target.value)}
                     onKeyDown={(e) =>
