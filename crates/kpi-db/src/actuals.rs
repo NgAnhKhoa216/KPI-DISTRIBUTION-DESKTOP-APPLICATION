@@ -137,8 +137,8 @@ pub async fn set_actual(pool: &PgPool, period_id: i64, employee_id: i64, metric:
 }
 
 /// Employee of the period's store for each (code, sale code) of an imported file. The file's
-/// Sale column decides first: it matches the employee's sale code or code (leading zeros and
-/// case ignored, "0150" = "150"); the file's Mã NV is the fallback. `None` = not in this store.
+/// Sale column decides first: it matches the employee's sale code or code exactly (only case
+/// and spaces ignored; "0150" is not "150"); the file's Mã NV is the fallback. `None` = not in this store.
 pub async fn match_employees(pool: &PgPool, period_id: i64, people: &[(String, String)]) -> Result<Vec<Option<i64>>> {
     let staff: Vec<(i64, String, String)> = sqlx::query_as(
         "select e.id, e.code, e.sale_code from employees e
@@ -147,15 +147,7 @@ pub async fn match_employees(pool: &PgPool, period_id: i64, people: &[(String, S
     .bind(period_id)
     .fetch_all(pool)
     .await?;
-    let norm = |s: &str| {
-        let s = s.trim().to_lowercase();
-        let t = s.trim_start_matches('0');
-        if t.is_empty() {
-            s
-        } else {
-            t.to_string()
-        }
-    };
+    let norm = |s: &str| s.trim().to_lowercase();
     let matches = |key: &str, field: &str| !key.is_empty() && norm(field) == key;
     Ok(people
         .iter()
