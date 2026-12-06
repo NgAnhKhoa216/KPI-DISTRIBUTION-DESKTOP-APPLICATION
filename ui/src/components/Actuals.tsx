@@ -41,7 +41,7 @@ const targetOf = (r: ActualRow, k: Key) =>
     : k === "points_total"
       ? POINTS.reduce((s, p) => s + r.target![p], 0)
       : r.target[k];
-/** Tổng điểm as stored (the report's TT, bonus points included), else the four points summed. */
+/** Tổng điểm as stored (imported: points + bill thêm + OUTSIDE), else the four points summed. */
 const actualOf = (r: ActualRow, k: Key) => {
   if (k !== "points_total" || r.actual.points_total !== undefined)
     return r.actual[k];
