@@ -64,6 +64,8 @@ export type ActualRow = {
   target: KpiValues | null;
   /** KpiValues fields plus points_total (Tổng điểm). */
   actual: Partial<Record<keyof KpiValues | "points_total", number>>;
+  /** Team leader: `actual` is the sum of their team, not typed in. */
+  team_sum: boolean;
 };
 export type Actuals = { version: [number, string] | null; rows: ActualRow[] };
 

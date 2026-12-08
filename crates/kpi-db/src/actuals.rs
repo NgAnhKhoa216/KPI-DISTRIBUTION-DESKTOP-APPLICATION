@@ -30,6 +30,8 @@ pub struct ActualRow {
     /// Month total of the KPI version used (approved, else the latest); `None` without KPI.
     pub target: Option<KpiValues>,
     pub actual: BTreeMap<String, f64>,
+    /// Team leader: `actual` is the sum of the team members' actuals, not typed in.
+    pub team_sum: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -100,8 +102,33 @@ pub async fn get_actuals(pool: &PgPool, period_id: i64) -> Result<Actuals> {
         role,
         target: targets.get(&id).copied(),
         actual: actual.get(&id).cloned().unwrap_or_default(),
+        team_sum: false,
     })
-    .collect();
+    .collect::<Vec<_>>();
+    // Trưởng nhóm: actual = the sum of their team (leader, members) from the period's tree
+    let teams: Vec<(i64, Vec<i64>)> = sqlx::query_as(
+        "select l.employee_id, array_remove(array_agg(m.employee_id), null)
+         from employee_shift_assignments l
+         join employee_shift_assignments m on m.period_id = l.period_id and m.team_order = l.team_order and m.position = 'MEMBER'
+         where l.period_id = $1 and l.position = 'LEADER' and l.employee_id is not null
+         group by l.employee_id",
+    )
+    .bind(period_id)
+    .fetch_all(pool)
+    .await?;
+    let mut rows = rows;
+    for (leader, members) in teams {
+        let mut sum: BTreeMap<String, f64> = BTreeMap::new();
+        for m in members.iter().filter(|&&m| m != leader) {
+            for (k, v) in actual.get(m).into_iter().flatten() {
+                *sum.entry(k.clone()).or_default() += v;
+            }
+        }
+        if let Some(r) = rows.iter_mut().find(|r| r.employee_id == leader) {
+            r.actual = sum;
+            r.team_sum = true;
+        }
+    }
     Ok(Actuals {
         version: version.map(|(_, v, s)| (v, s)),
         rows,
