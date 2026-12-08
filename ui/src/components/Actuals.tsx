@@ -9,9 +9,10 @@ import {
 } from "../api";
 import { useApp } from "../app-context";
 import { num } from "../format";
+import { OrgTree } from "./OrgTree";
 import { Badge, Empty, Input, Panel } from "./ui";
 
-type Key = keyof KpiValues | "points_total";
+export type Key = keyof KpiValues | "points_total";
 const POINTS: (keyof KpiValues)[] = [
   "points_drink",
   "points_combo",
@@ -32,17 +33,18 @@ const HEADLINE: Key[] = [
   "points_food",
   "points_total",
 ];
-const labelOf = (k: Key) => ACTUAL_METRICS.find((m) => m.key === k)!.label;
+export const labelOf = (k: Key) =>
+  ACTUAL_METRICS.find((m) => m.key === k)!.label;
 
 /** Tổng điểm target = the four point targets, like the report's KH. */
-const targetOf = (r: ActualRow, k: Key) =>
+export const targetOf = (r: ActualRow, k: Key) =>
   !r.target
     ? undefined
     : k === "points_total"
       ? POINTS.reduce((s, p) => s + r.target![p], 0)
       : r.target[k];
 /** Tổng điểm as stored (imported: points + bill thêm + OUTSIDE), else the four points summed. */
-const actualOf = (r: ActualRow, k: Key) => {
+export const actualOf = (r: ActualRow, k: Key) => {
   if (k !== "points_total" || r.actual.points_total !== undefined)
     return r.actual[k];
   const typed = POINTS.filter((p) => r.actual[p] !== undefined);
@@ -50,7 +52,7 @@ const actualOf = (r: ActualRow, k: Key) => {
 };
 
 /** % achieved, or null when there is no target to compare with. */
-const ratio = (r: ActualRow, k: Key) => {
+export const ratio = (r: ActualRow, k: Key) => {
   const t = targetOf(r, k);
   const a = actualOf(r, k);
   return t && a !== undefined ? a / t : null;
@@ -63,7 +65,7 @@ export const parseVn = (raw: string) => {
 };
 const tone = (p: number) =>
   p >= 1 ? "bg-ok" : p >= 0.8 ? "bg-warn" : "bg-bad";
-const text = (p: number) =>
+export const text = (p: number) =>
   p >= 1 ? "text-ok" : p >= 0.8 ? "text-warn" : "text-bad";
 
 function Meter({ p }: { p: number | null }) {
@@ -94,6 +96,7 @@ export function Actuals({ periodId }: { periodId: number }) {
   const app = useApp();
   const [data, setData] = useState<ActualsData | null>(null);
   const [metric, setMetric] = useState<Key>("bill_count");
+  const [asTree, setAsTree] = useState(false);
   const load = useCallback(
     () => api.getActuals(periodId).then(setData).catch(app.fail),
     [periodId, app.fail],
@@ -162,6 +165,21 @@ export function Actuals({ periodId }: { periodId: number }) {
         title={`Thực đạt cuối tháng: ${label}`}
         actions={
           <>
+            <div className="flex rounded-full border border-line p-0.5 text-[12px]">
+              {[
+                ["Bảng", false],
+                ["Sơ đồ cây", true],
+              ].map(([l, v]) => (
+                <button
+                  key={String(l)}
+                  onClick={() => setAsTree(v as boolean)}
+                  aria-pressed={asTree === v}
+                  className={`rounded-full px-3 py-0.5 font-medium ${asTree === v ? "bg-ink text-white" : "text-ink-soft hover:bg-paper"}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
             {data.version && (
               <Badge tone={data.version[1] === "APPROVED" ? "ok" : "info"}>
                 Target theo phiên bản {data.version[0]}
@@ -190,56 +208,73 @@ export function Actuals({ periodId }: { periodId: number }) {
             </button>
           ))}
         </div>
-        <table className="w-full">
-          <thead className="text-[12px] text-ink-soft">
-            <tr>
-              <th className="px-4 py-2 text-left font-medium">Nhân viên</th>
-              <th className="px-4 py-2 text-right font-medium">Target tháng</th>
-              <th className="px-4 py-2 text-right font-medium">Thực đạt</th>
-              <th className="px-4 py-2 text-right font-medium">% đạt</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.rows.map((r) => (
-              <tr
-                key={r.employee_id}
-                className={`border-t border-line/70 ${isManagerRole(r.role) ? "bg-gold-bg" : ""}`}
-              >
-                <td className="px-4 py-1.5">
-                  <div className="font-medium">{r.name}</div>
-                  <div className="text-[12px] text-muted">
-                    {r.code} ·{" "}
-                    {isManagerRole(r.role)
-                      ? "Quản lý: thực đạt cả cửa hàng"
-                      : r.role}
-                  </div>
-                </td>
-                <td className="num px-4 py-1.5">
-                  {r.target ? num(targetOf(r, metric)!, 1) : "–"}
-                </td>
-                <td className="px-4 py-1.5 text-right">
-                  <Input
-                    key={`${r.employee_id}-${metric}-${actualOf(r, metric) ?? ""}`}
-                    aria-label={`Thực đạt ${label} của ${r.name}`}
-                    inputMode="decimal"
-                    defaultValue={actualOf(r, metric) ?? ""}
-                    placeholder="Nhập"
-                    onBlur={(e) => void save(r, e.target.value)}
-                    onKeyDown={(e) =>
-                      e.key === "Enter" && (e.target as HTMLInputElement).blur()
-                    }
-                    className="num w-28"
-                  />
-                </td>
-                <td className="px-4 py-1.5">
-                  <Meter p={ratio(r, metric)} />
-                </td>
+        {asTree && app.view ? (
+          <OrgTree tree={app.view.tree} rows={data.rows} metric={metric} />
+        ) : (
+          <table className="w-full">
+            <thead className="text-[12px] text-ink-soft">
+              <tr>
+                <th className="px-4 py-2 text-left font-medium">Nhân viên</th>
+                <th className="px-4 py-2 text-right font-medium">
+                  Target tháng
+                </th>
+                <th className="px-4 py-2 text-right font-medium">Thực đạt</th>
+                <th className="px-4 py-2 text-right font-medium">% đạt</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.rows.map((r) => (
+                <tr
+                  key={r.employee_id}
+                  className={`border-t border-line/70 ${isManagerRole(r.role) ? "bg-gold-bg" : ""}`}
+                >
+                  <td className="px-4 py-1.5">
+                    <div className="font-medium">{r.name}</div>
+                    <div className="text-[12px] text-muted">
+                      {r.code} ·{" "}
+                      {isManagerRole(r.role)
+                        ? "Quản lý: thực đạt cả cửa hàng"
+                        : r.role}
+                    </div>
+                  </td>
+                  <td className="num px-4 py-1.5">
+                    {r.target ? num(targetOf(r, metric)!, 1) : "–"}
+                  </td>
+                  <td className="px-4 py-1.5 text-right">
+                    {r.team_sum ? (
+                      <div className="num pr-3" title="Tổng thực đạt của nhóm">
+                        {actualOf(r, metric) !== undefined
+                          ? num(actualOf(r, metric)!, 2)
+                          : "–"}
+                        <div className="text-[11px] text-muted">tổng nhóm</div>
+                      </div>
+                    ) : (
+                      <Input
+                        key={`${r.employee_id}-${metric}-${actualOf(r, metric) ?? ""}`}
+                        aria-label={`Thực đạt ${label} của ${r.name}`}
+                        inputMode="decimal"
+                        defaultValue={actualOf(r, metric) ?? ""}
+                        placeholder="Nhập"
+                        onBlur={(e) => void save(r, e.target.value)}
+                        onKeyDown={(e) =>
+                          e.key === "Enter" &&
+                          (e.target as HTMLInputElement).blur()
+                        }
+                        className="num w-28"
+                      />
+                    )}
+                  </td>
+                  <td className="px-4 py-1.5">
+                    <Meter p={ratio(r, metric)} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         <p className="border-t border-line px-4 py-2 text-[12px] text-muted">
           Gõ số rồi bấm Enter hoặc chuyển ô để lưu. Xoá trống ô để bỏ giá trị.
+          Trưởng nhóm = tổng thực đạt của nhóm mình (tự cộng).
         </p>
       </Panel>
     </>

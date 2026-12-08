@@ -46,7 +46,15 @@ export function LeaveTransfers({
   const pickable = emps.filter(
     (e) => e.role.trim().toUpperCase() !== "QUẢN LÝ",
   );
-  const recipients = pickable.filter((e) => e.active && e.code !== f.from);
+  // team leaders never receive: their KPI is the sum of their team
+  const leaders = new Set(
+    (app.view?.tree.teams ?? []).flatMap((t) =>
+      t.leader ? [t.leader.toLowerCase()] : [],
+    ),
+  );
+  const canReceive = (e: EmployeeRow, from: string) =>
+    e.active && e.code !== from && !leaders.has(e.code.toLowerCase());
+  const recipients = pickable.filter((e) => canReceive(e, f.from));
   const names = (codes: string[]) => codes.map(name).join(", ");
   const tick = (code: string, on: boolean) =>
     setF({
@@ -138,7 +146,7 @@ export function LeaveTransfers({
                 ...f,
                 from: e.target.value,
                 to: pickable
-                  .filter((p) => p.active && p.code !== e.target.value)
+                  .filter((p) => canReceive(p, e.target.value))
                   .map((p) => p.code),
               })
             }

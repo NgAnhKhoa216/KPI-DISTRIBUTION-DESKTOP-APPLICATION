@@ -494,7 +494,7 @@ pub async fn generate(pool: &PgPool, period_id: i64, user: Option<i64>) -> Resul
         .into_iter()
         .map(|t| t.transfer)
         .collect();
-    gen.warnings.extend(apply_leave_transfers(&mut gen.rows, &transfers));
+    gen.warnings.extend(apply_leave_and_teams(&mut gen.rows, &transfers, &inp.tree));
     let mut warnings = alloc.warnings.clone();
     warnings.extend(validate_daily_targets(inp.params.month, &days));
     warnings.extend(check_month_totals(&targets, &days));

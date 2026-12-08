@@ -580,6 +580,31 @@ async fn monthly_actuals_against_kpi(pool: PgPool) {
         (got["bill_count"], got["points_gift"], got["points_total"]),
         (1901.0, 91.3, 22581.19)
     );
+    // Trưởng nhóm: actual = the sum of their team's actuals
+    let (leader, members): (i64, Vec<i64>) = sqlx::query_as(
+        "select l.employee_id, array_agg(m.employee_id order by m.slot_order) from employee_shift_assignments l
+         join employee_shift_assignments m on m.period_id = l.period_id and m.team_order = l.team_order
+              and m.position = 'MEMBER' and m.employee_id is not null
+         where l.period_id = $1 and l.position = 'LEADER' and l.employee_id is not null
+         group by l.employee_id limit 1",
+    )
+    .bind(nov)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    for (m, v) in members.iter().take(2).zip([100.0, 23.5]) {
+        set_actual(&pool, nov, *m, "points_total", Some(v)).await.unwrap();
+    }
+    set_actual(&pool, nov, leader, "points_total", Some(9999.0)).await.unwrap();
+    let rows = get_actuals(&pool, nov).await.unwrap().rows;
+    let l = rows.iter().find(|r| r.employee_id == leader).unwrap();
+    assert!(l.team_sum);
+    assert_eq!(
+        l.actual["points_total"], 123.5,
+        "typed value of a leader is replaced by the team sum"
+    );
+    assert!(!rows[0].team_sum, "the manager stays the store actual");
+
     let bad = vec![("bill_count".to_string(), -1.0)];
     assert!(save_actuals(&pool, nov, &[(manager.employee_id, bad)]).await.is_err());
 }

@@ -1,4 +1,4 @@
-use crate::{DailyStoreTarget, Employee, EmployeeAllocation, Warning};
+use crate::{DailyStoreTarget, Employee, EmployeeAllocation, Tree, Warning};
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -264,6 +264,53 @@ pub fn apply_leave_transfers(rows: &mut [DailyEmployeeKpi], transfers: &[LeaveTr
                 from: t.from.clone(),
                 to: t.to.join(", "),
             });
+        }
+    }
+    warnings
+}
+
+/// Leave transfers, then each team leader's day = the sum of their team members' days (after the
+/// transfers), so a member's leave days drop out of the leader's KPI too. Leaders are never
+/// recipients (their KPI is the team sum), and a leader's own leave days stay as transferred.
+pub fn apply_leave_and_teams(rows: &mut [DailyEmployeeKpi], transfers: &[LeaveTransfer], tree: &Tree) -> Vec<Warning> {
+    let leaders: HashSet<String> = tree
+        .teams
+        .iter()
+        .filter_map(|t| t.leader.as_ref())
+        .map(|c| c.to_lowercase())
+        .collect();
+    let transfers: Vec<LeaveTransfer> = transfers
+        .iter()
+        .map(|t| LeaveTransfer {
+            to: t.to.iter().filter(|c| !leaders.contains(&c.to_lowercase())).cloned().collect(),
+            ..t.clone()
+        })
+        .collect();
+    let warnings = apply_leave_transfers(rows, &transfers);
+
+    let on_leave = |code: &str, d: NaiveDate| {
+        transfers
+            .iter()
+            .any(|t| t.from.eq_ignore_ascii_case(code) && t.start <= d && d <= t.end)
+    };
+    for team in &tree.teams {
+        let Some(leader) = &team.leader else { continue };
+        let members: HashSet<String> = team
+            .members
+            .iter()
+            .filter_map(|s| s.employee.as_ref())
+            .map(|c| c.to_lowercase())
+            .filter(|c| !c.eq_ignore_ascii_case(leader))
+            .collect();
+        let mut sums: HashMap<NaiveDate, KpiValues> = HashMap::new();
+        for r in rows.iter().filter(|r| members.contains(&r.employee_code.to_lowercase())) {
+            let e = sums.entry(r.target_date).or_insert(r.kpi.zip(r.kpi, |_, _| 0.0));
+            *e = e.zip(r.kpi, |a, b| a + b);
+        }
+        for r in rows.iter_mut() {
+            if r.employee_code.eq_ignore_ascii_case(leader) && !is_manager(&r.employee_role_name) && !on_leave(leader, r.target_date) {
+                r.kpi = sums.get(&r.target_date).copied().unwrap_or(r.kpi.zip(r.kpi, |_, _| 0.0));
+            }
         }
     }
     warnings

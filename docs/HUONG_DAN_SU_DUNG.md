@@ -50,7 +50,7 @@ Phần **Target tháng** và **Phân bổ theo ca** bên dưới cho sửa số 
 
 1. **Import target ngày**: nếu đã nhập workbook ở bước 1 thì đã có; muốn thay chỉ target ngày thì **Import file khác…** (cũng có bảng ghép cột).
 2. **Kiểm tra cấu hình**: phải không còn cảnh báo đỏ.
-   - **Nhân viên nghỉ**: chọn người nghỉ, từ ngày đến ngày, rồi tick những người nhận (mặc định chọn tất cả nhân viên còn lại; **Bỏ chọn tất cả** / **Chọn tất cả** để đổi nhanh). Mỗi ngày nghỉ, KPI của người nghỉ được **chia đều** cho những người nhận có KPI ngày hôm đó (người nghỉ còn 0). Quản lý không chuyển được (luôn nhận 100%). Chỉ thêm/xoá được **đến hết ngày 15** của tháng; sau ngày 15 là chốt, không sửa được nữa. Bấm **Tạo KPI** để áp dụng.
+   - **Nhân viên nghỉ**: chọn người nghỉ, từ ngày đến ngày, rồi tick những người nhận (mặc định chọn tất cả nhân viên còn lại; **Bỏ chọn tất cả** / **Chọn tất cả** để đổi nhanh). Mỗi ngày nghỉ, KPI của người nghỉ được **chia đều** cho những người nhận có KPI ngày hôm đó (người nghỉ còn 0). **Trưởng nhóm** (trưởng ca trong sơ đồ cây) không nhận KPI chia: KPI ngày của trưởng nhóm luôn bằng **tổng KPI của nhóm mình**, nên khi nhân viên trong nhóm nghỉ và KPI chuyển sang nhóm khác thì KPI trưởng nhóm cũng giảm theo những ngày đó. Quản lý không chuyển được (luôn nhận 100%). Chỉ thêm/xoá được **đến hết ngày 15** của tháng; sau ngày 15 là chốt, không sửa được nữa. Bấm **Tạo KPI** để áp dụng.
 3. **Tạo KPI**: mỗi lần tạo là một phiên bản mới, bản cũ giữ nguyên.
 4. **Xem trước** rồi **Duyệt**. Bản đã duyệt không sửa được; muốn thay phải tạo bản mới và xác nhận thay thế.
 
@@ -78,7 +78,7 @@ Sheet `So do` đọc theo nhãn dòng (`Ca làm việc`, `Quản lý`, `Trưởn
 
 ## 4. Thực đạt cuối tháng (Tổng quan)
 
-Màn hình **Tổng quan** có bảng **Thực đạt cuối tháng**: chọn chỉ số (Số bill, Điểm Bia/TU…), gõ thực đạt của từng nhân viên rồi bấm Enter. App so với target tháng (tổng KPI ngày của phiên bản đã duyệt, chưa duyệt thì phiên bản mới nhất) và tô màu % đạt: xanh từ 100%, vàng từ 80%, đỏ dưới 80%. Dòng Quản lý là thực đạt cả cửa hàng, hiện thành 6 ô tóm tắt phía trên.
+Màn hình **Tổng quan** có bảng **Thực đạt cuối tháng**: chọn chỉ số (Số bill, Điểm Bia/TU…), gõ thực đạt của từng nhân viên rồi bấm Enter. App so với target tháng (tổng KPI ngày của phiên bản đã duyệt, chưa duyệt thì phiên bản mới nhất) và tô màu % đạt: xanh từ 100%, vàng từ 80%, đỏ dưới 80%. Dòng Quản lý là thực đạt cả cửa hàng, hiện thành 6 ô tóm tắt phía trên. Thực đạt của **trưởng nhóm** = tổng thực đạt của các nhân viên trong nhóm (app tự cộng, không gõ). Nút **Sơ đồ cây** hiện quản lý → trưởng nhóm → nhân viên, mỗi thẻ có thực đạt / target và vòng % đạt của chỉ số đang chọn.
 
 **Tổng điểm** (sau Điểm Thức ăn) tính như cột Tổng điểm của file báo cáo: target = Điểm Bia/TU + Combo + Quà + Thức ăn; thực đạt khi nhập file = 4 nhóm điểm TT + Điểm bill thêm + Điểm OUTSIDE (không tính khen/chê). Chưa nhập file thì thực đạt tạm bằng tổng 4 nhóm điểm đã nhập; gõ số vào ô Tổng điểm để ghi đè.
 

@@ -49,3 +49,65 @@ td {
     transition: none !important;
   }
 }
+
+/* Sơ đồ cây (org chart): nested ul/li joined by lines drawn with borders. */
+.org ul {
+  display: flex;
+  justify-content: center;
+  position: relative;
+  padding-top: 20px;
+}
+.org > ul {
+  padding-top: 0;
+}
+.org li {
+  list-style: none;
+  position: relative;
+  padding: 20px 6px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.org li::before,
+.org li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 20px;
+  border-top: 1px solid #a9a6c2;
+}
+.org li::after {
+  right: auto;
+  left: 50%;
+  border-left: 1px solid #a9a6c2;
+}
+.org li:only-child {
+  padding-top: 0;
+}
+.org li:only-child::before,
+.org li:only-child::after,
+.org li:first-child::before,
+.org li:last-child::after {
+  border: 0 none;
+}
+.org li:only-child::before,
+.org li:only-child::after {
+  display: none;
+}
+.org li:last-child::before {
+  border-right: 1px solid #a9a6c2;
+  border-radius: 0 6px 0 0;
+}
+.org li:first-child::after {
+  border-radius: 6px 0 0 0;
+}
+.org ul ul::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 20px;
+  border-left: 1px solid #a9a6c2;
+}

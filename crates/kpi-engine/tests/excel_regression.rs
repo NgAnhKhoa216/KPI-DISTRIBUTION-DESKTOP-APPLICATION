@@ -352,3 +352,58 @@ fn leave_transfer_moves_kpi_to_replacement() {
     );
     assert_eq!(transfer_deadline(date("2026-11-01")), date("2026-11-15"));
 }
+
+/// Trưởng nhóm = the sum of their team every day; a member's leave days moved to another team
+/// drop out of the leader too, and a leader is never a leave recipient.
+#[test]
+fn team_leader_is_the_sum_of_the_team_after_leave() {
+    let (_, alloc, days, emps) = november();
+    let (_, _, tree) = so_do_input();
+    let before = generate_daily_kpis(&emps, &days, &alloc.by_code).rows;
+    let team = tree
+        .teams
+        .iter()
+        .find(|t| t.leader.is_some() && t.members.iter().any(|s| s.employee.is_some()))
+        .unwrap();
+    let other = tree.teams.iter().find(|t| t.leader != team.leader && t.leader.is_some()).unwrap();
+    let leader = team.leader.clone().unwrap();
+    let member = team.members.iter().find_map(|s| s.employee.clone()).unwrap();
+    let elsewhere = other.members.iter().find_map(|s| s.employee.clone()).unwrap();
+    let kpi = |rs: &[DailyEmployeeKpi], c: &str, d: &str| {
+        rs.iter()
+            .find(|r| r.employee_code.eq_ignore_ascii_case(c) && r.target_date == date(d))
+            .unwrap()
+            .kpi
+            .get(Metric::PointsDrink)
+    };
+    let team_sum = |rs: &[DailyEmployeeKpi], d: &str| {
+        team.members
+            .iter()
+            .filter_map(|s| s.employee.as_deref())
+            .map(|c| kpi(rs, c, d))
+            .sum::<f64>()
+    };
+
+    let mut rows = before.clone();
+    let t = LeaveTransfer {
+        from: member.clone(),
+        to: vec![elsewhere.clone(), leader.clone()],
+        start: date("2026-11-10"),
+        end: date("2026-11-12"),
+    };
+    assert!(apply_leave_and_teams(&mut rows, &[t], &tree).is_empty());
+    for d in ["2026-11-09", "2026-11-11"] {
+        assert!(
+            (kpi(&rows, &leader, d) - team_sum(&rows, d)).abs() < 1e-9,
+            "leader = team sum on {d}"
+        );
+    }
+    assert!(
+        (kpi(&rows, &leader, "2026-11-11") - (kpi(&before, &leader, "2026-11-11") - kpi(&before, &member, "2026-11-11"))).abs() < 1e-6,
+        "the member's leave day left the leader"
+    );
+    assert!(
+        (kpi(&rows, &elsewhere, "2026-11-11") - kpi(&before, &elsewhere, "2026-11-11") - kpi(&before, &member, "2026-11-11")).abs() < 1e-9,
+        "all of it went to the only non-leader recipient"
+    );
+}
