@@ -21,6 +21,7 @@ pub const TABLES: &[&str] = &[
     "period_shift_configs",
     "employee_shift_assignments",
     "leave_transfers",
+    "leave_transfer_recipients",
     "import_history",
     "daily_store_targets",
     "calculation_history",
@@ -123,6 +124,16 @@ pub async fn restore(pool: &PgPool, content: &str) -> Result<()> {
             .await?;
         }
     }
+    // backups made before several recipients (schema < 7) keep the one recipient in leave_transfers
+    sqlx::query(
+        "insert into leave_transfer_recipients (transfer_id, employee_id) \
+         select (x->>'id')::bigint, (x->>'to_employee_id')::bigint \
+         from json_array_elements($1::json->'tables'->'leave_transfers') x \
+         where x->>'to_employee_id' is not null on conflict do nothing",
+    )
+    .bind(content)
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(())
 }

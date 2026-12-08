@@ -340,9 +340,11 @@ pub struct TransferRow {
 }
 
 pub async fn list_transfers(pool: &PgPool, period_id: i64) -> Result<Vec<TransferRow>> {
-    Ok(sqlx::query_as::<_, (i64, String, String, NaiveDate, NaiveDate)>(
-        "select t.id, f.code, o.code, t.start_date, t.end_date from leave_transfers t
-         join employees f on f.id = t.from_employee_id join employees o on o.id = t.to_employee_id
+    Ok(sqlx::query_as::<_, (i64, String, Vec<String>, NaiveDate, NaiveDate)>(
+        "select t.id, f.code, array(select e.code from leave_transfer_recipients r join employees e on e.id = r.employee_id
+                                    where r.transfer_id = t.id order by e.code),
+                t.start_date, t.end_date
+         from leave_transfers t join employees f on f.id = t.from_employee_id
          where t.period_id = $1 order by t.start_date, t.id",
     )
     .bind(period_id)
@@ -379,8 +381,11 @@ pub async fn add_transfer(pool: &PgPool, period_id: i64, t: &LeaveTransfer, toda
     if t.start > t.end || t.start < month || t.end > last {
         return Err(Error::Invalid("Ngày nghỉ phải nằm trong tháng, từ ngày không sau đến ngày".into()));
     }
-    if t.from.eq_ignore_ascii_case(&t.to) {
-        return Err(Error::Invalid("Người nghỉ và người nhận phải khác nhau".into()));
+    if t.to.is_empty() {
+        return Err(Error::Invalid("Chọn ít nhất một người nhận KPI".into()));
+    }
+    if t.to.iter().any(|c| c.eq_ignore_ascii_case(&t.from)) {
+        return Err(Error::Invalid("Người nghỉ không thể là người nhận".into()));
     }
     let emp = |code: String| async move {
         sqlx::query_scalar::<_, i64>(
@@ -393,17 +398,27 @@ pub async fn add_transfer(pool: &PgPool, period_id: i64, t: &LeaveTransfer, toda
         .await?
         .ok_or(Error::NotFound(format!("nhân viên {code}")))
     };
-    let (from, to) = (emp(t.from.clone()).await?, emp(t.to.clone()).await?);
+    let from = emp(t.from.clone()).await?;
+    let mut to = Vec::new();
+    for c in &t.to {
+        to.push(emp(c.clone()).await?);
+    }
+    let mut tx = pool.begin().await?;
     let id: i64 = sqlx::query_scalar(
-        "insert into leave_transfers (period_id, from_employee_id, to_employee_id, start_date, end_date) values ($1, $2, $3, $4, $5) returning id",
+        "insert into leave_transfers (period_id, from_employee_id, start_date, end_date) values ($1, $2, $3, $4) returning id",
     )
     .bind(period_id)
     .bind(from)
-    .bind(to)
     .bind(t.start)
     .bind(t.end)
-    .fetch_one(pool)
+    .fetch_one(&mut *tx)
     .await?;
+    sqlx::query("insert into leave_transfer_recipients (transfer_id, employee_id) select $1, unnest($2::bigint[]) on conflict do nothing")
+        .bind(id)
+        .bind(&to)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
     Ok(id)
 }
 

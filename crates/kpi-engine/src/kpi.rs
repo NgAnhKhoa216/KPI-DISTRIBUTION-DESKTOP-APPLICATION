@@ -193,7 +193,8 @@ pub fn generate_daily_kpis(employees: &[Employee], days: &[DailyStoreTarget], by
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LeaveTransfer {
     pub from: String,
-    pub to: String,
+    /// Recipients: each leave day's KPI is split evenly among those who have KPI that day.
+    pub to: Vec<String>,
     pub start: NaiveDate,
     pub end: NaiveDate,
 }
@@ -220,8 +221,9 @@ impl KpiValues {
     }
 }
 
-/// Moves each day's KPI of the employee on leave onto the replacement (their row stays, at 0).
-/// Transfers apply in order, so a replacement who later goes on leave passes on what they received.
+/// Splits each day's KPI of the employee on leave evenly among the recipients who have KPI that
+/// day (the leaver's row stays, at 0). Transfers apply in order, so a recipient who later goes on
+/// leave passes on what they received. The manager's 100% is never moved.
 pub fn apply_leave_transfers(rows: &mut [DailyEmployeeKpi], transfers: &[LeaveTransfer]) -> Vec<Warning> {
     let mut warnings = Vec::new();
     let idx: HashMap<(NaiveDate, String), usize> = rows
@@ -230,14 +232,27 @@ pub fn apply_leave_transfers(rows: &mut [DailyEmployeeKpi], transfers: &[LeaveTr
         .map(|(i, r)| ((r.target_date, r.employee_code.to_lowercase()), i))
         .collect();
     for t in transfers {
-        let (from, to) = (t.from.to_lowercase(), t.to.to_lowercase());
+        let from = t.from.to_lowercase();
         let mut moved = false;
         let mut date = t.start;
         while date <= t.end {
-            if let (Some(&i), Some(&j)) = (idx.get(&(date, from.clone())), idx.get(&(date, to.clone()))) {
-                if i != j && !is_manager(&rows[i].employee_role_name) && !is_manager(&rows[j].employee_role_name) {
+            if let Some(&i) = idx
+                .get(&(date, from.clone()))
+                .filter(|&&i| !is_manager(&rows[i].employee_role_name))
+            {
+                let mut to: Vec<usize> =
+                    t.to.iter()
+                        .filter_map(|c| idx.get(&(date, c.to_lowercase())).copied())
+                        .filter(|&j| j != i && !is_manager(&rows[j].employee_role_name))
+                        .collect();
+                to.sort_unstable();
+                to.dedup();
+                if !to.is_empty() {
                     let k = rows[i].kpi;
-                    rows[j].kpi = rows[j].kpi.zip(k, |a, b| a + b);
+                    let n = to.len() as f64;
+                    for j in to {
+                        rows[j].kpi = rows[j].kpi.zip(k, |a, b| a + b / n);
+                    }
                     rows[i].kpi = k.zip(k, |_, _| 0.0);
                     moved = true;
                 }
@@ -247,7 +262,7 @@ pub fn apply_leave_transfers(rows: &mut [DailyEmployeeKpi], transfers: &[LeaveTr
         if !moved {
             warnings.push(Warning::TransferNotApplied {
                 from: t.from.clone(),
-                to: t.to.clone(),
+                to: t.to.join(", "),
             });
         }
     }

@@ -42,10 +42,10 @@ export type Team = {
 };
 export type Tree = { manager: string | null; teams: Team[] };
 
-/** Nhân viên nghỉ: from `start` to `end` the KPI of `from` goes to `to`. */
+/** Nhân viên nghỉ: from `start` to `end` the KPI of `from` is split evenly among `to`. */
 export type LeaveTransfer = {
   from: string;
-  to: string;
+  to: string[];
   start: string;
   end: string;
 };

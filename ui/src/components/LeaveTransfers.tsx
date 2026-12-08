@@ -4,7 +4,7 @@ import { useApp } from "../app-context";
 import { dateLabel } from "../format";
 import { Badge, Button, Input, Panel, Select } from "./ui";
 
-/** Nhân viên nghỉ: their KPI on the leave days goes to a replacement. Editable up to day 15 of the month. */
+/** Nhân viên nghỉ: their KPI on the leave days is split evenly among the ticked recipients. Editable up to day 15 of the month. */
 export function LeaveTransfers({
   periodId,
   month,
@@ -21,7 +21,12 @@ export function LeaveTransfers({
     0,
   ).getDate();
   const end = `${month.slice(0, 8)}${String(last).padStart(2, "0")}`;
-  const [f, setF] = useState({ from: "", to: "", start: month, end });
+  const [f, setF] = useState({
+    from: "",
+    to: [] as string[],
+    start: month,
+    end,
+  });
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(
@@ -41,15 +46,22 @@ export function LeaveTransfers({
   const pickable = emps.filter(
     (e) => e.role.trim().toUpperCase() !== "QUẢN LÝ",
   );
+  const recipients = pickable.filter((e) => e.active && e.code !== f.from);
+  const names = (codes: string[]) => codes.map(name).join(", ");
+  const tick = (code: string, on: boolean) =>
+    setF({
+      ...f,
+      to: on ? [...f.to, code] : f.to.filter((c) => c !== code),
+    });
 
   async function add() {
     setBusy(true);
     try {
       await api.addTransfer(periodId, f);
       app.toast(
-        `Đã chuyển KPI của ${name(f.from)} cho ${name(f.to)}. Bấm Tạo KPI để áp dụng.`,
+        `Đã chia KPI của ${name(f.from)} cho ${f.to.length} người. Bấm Tạo KPI để áp dụng.`,
       );
-      setF({ ...f, from: "", to: "" });
+      setF({ ...f, from: "", to: [] });
       await load();
     } catch (e) {
       app.fail(e);
@@ -70,7 +82,7 @@ export function LeaveTransfers({
   return (
     <Panel
       className="mt-3"
-      title="Nhân viên nghỉ: chuyển KPI cho người khác"
+      title="Nhân viên nghỉ: chia KPI cho người khác"
       actions={
         t.locked ? (
           <Badge tone="bad">Đã chốt {dateLabel(t.deadline)}</Badge>
@@ -85,7 +97,9 @@ export function LeaveTransfers({
             <li key={r.id} className="flex items-center gap-3 px-4 py-2">
               <span>
                 <b>{name(r.from)}</b> nghỉ {dateLabel(r.start)} –{" "}
-                {dateLabel(r.end)}: KPI chuyển cho <b>{name(r.to)}</b>
+                {dateLabel(r.end)}: KPI chia đều cho{" "}
+                {r.to.length > 1 && `${r.to.length} người: `}
+                <b>{names(r.to)}</b>
               </span>
               {!t.locked && (
                 <Button
@@ -118,7 +132,16 @@ export function LeaveTransfers({
             required
             aria-label="Nhân viên nghỉ"
             value={f.from}
-            onChange={(e) => setF({ ...f, from: e.target.value })}
+            // every other active employee ticked by default: "chia đều cho tất cả còn lại"
+            onChange={(e) =>
+              setF({
+                ...f,
+                from: e.target.value,
+                to: pickable
+                  .filter((p) => p.active && p.code !== e.target.value)
+                  .map((p) => p.code),
+              })
+            }
             className="w-56"
           >
             <option value="">Nhân viên nghỉ…</option>
@@ -148,24 +171,51 @@ export function LeaveTransfers({
             onChange={(e) => setF({ ...f, end: e.target.value })}
             className="w-40"
           />
-          <span className="text-muted">chuyển cho</span>
-          <Select
-            required
-            aria-label="Người nhận"
-            value={f.to}
-            onChange={(e) => setF({ ...f, to: e.target.value })}
-            className="w-56"
+          {f.from && (
+            <div className="basis-full">
+              <div className="mb-1.5 flex items-center gap-3 text-muted">
+                <span>
+                  Chia đều cho ({f.to.length}/{recipients.length} người)
+                </span>
+                <Button
+                  variant="ghost"
+                  onClick={() =>
+                    setF({
+                      ...f,
+                      to:
+                        f.to.length === recipients.length
+                          ? []
+                          : recipients.map((e) => e.code),
+                    })
+                  }
+                >
+                  {f.to.length === recipients.length
+                    ? "Bỏ chọn tất cả"
+                    : "Chọn tất cả"}
+                </Button>
+              </div>
+              <div className="grid grid-cols-3 gap-x-4 gap-y-1">
+                {recipients.map((e) => (
+                  <label key={e.id} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={f.to.includes(e.code)}
+                      onChange={(ev) => tick(e.code, ev.target.checked)}
+                    />
+                    <span className="truncate">
+                      {e.code} · {e.name}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          <Button
+            variant="primary"
+            type="submit"
+            busy={busy}
+            disabled={!f.from || f.to.length === 0}
           >
-            <option value="">Người nhận…</option>
-            {pickable
-              .filter((e) => e.active && e.code !== f.from)
-              .map((e) => (
-                <option key={e.id} value={e.code}>
-                  {e.code} · {e.name}
-                </option>
-              ))}
-          </Select>
-          <Button variant="primary" type="submit" busy={busy}>
             Thêm
           </Button>
         </form>
