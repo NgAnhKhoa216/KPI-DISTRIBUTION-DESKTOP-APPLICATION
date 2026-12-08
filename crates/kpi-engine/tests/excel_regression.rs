@@ -301,8 +301,8 @@ fn consistency_checks() {
     let _: HashMap<_, _> = alloc.by_code; // allocations are keyed by lower-case code
 }
 
-/// Nhân viên nghỉ: their KPI on the leave days moves to the replacement; other days and the
-/// manager are untouched, and the store total is preserved.
+/// Nhân viên nghỉ: their KPI on the leave days is split evenly among the recipients; other days
+/// and the manager are untouched, and the store total is preserved.
 #[test]
 fn leave_transfer_moves_kpi_to_replacement() {
     let (_, alloc, days, emps) = november();
@@ -310,7 +310,7 @@ fn leave_transfer_moves_kpi_to_replacement() {
     let mut rows = before.clone();
     let t = LeaveTransfer {
         from: "THINHNH".into(),
-        to: "linhln2885".into(),
+        to: vec!["linhln2885".into(), "namnh4606".into(), "thinhnh".into()],
         start: date("2026-11-10"),
         end: date("2026-11-12"),
     };
@@ -321,12 +321,18 @@ fn leave_transfer_moves_kpi_to_replacement() {
             .unwrap()
             .kpi
     };
+    let total = |rs: &[DailyEmployeeKpi]| rs.iter().map(|r| r.kpi.get(Metric::BillCount)).sum::<f64>();
+    assert!((total(&rows) - total(&before)).abs() < 1e-6, "nothing lost or created");
     for m in Metric::ALL {
+        let half = get(&before, "thinhnh", "2026-11-11").get(m) / 2.0;
         assert_eq!(get(&rows, "thinhnh", "2026-11-11").get(m), 0.0);
-        assert_eq!(
-            get(&rows, "linhln2885", "2026-11-11").get(m),
-            get(&before, "thinhnh", "2026-11-11").get(m) + get(&before, "linhln2885", "2026-11-11").get(m)
-        );
+        for to in ["linhln2885", "namnh4606"] {
+            assert_eq!(
+                get(&rows, to, "2026-11-11").get(m),
+                get(&before, to, "2026-11-11").get(m) + half,
+                "split evenly, the leaver is not a recipient"
+            );
+        }
         assert_eq!(
             get(&rows, "thinhnh", "2026-11-13").get(m),
             get(&before, "thinhnh", "2026-11-13").get(m)

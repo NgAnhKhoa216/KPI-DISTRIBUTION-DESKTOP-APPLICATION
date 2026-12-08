@@ -423,12 +423,19 @@ async fn leave_transfers_apply_and_lock_after_15th(pool: PgPool) {
     let d = |s: &str| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap();
     let t = LeaveTransfer {
         from: "thinhnh".into(),
-        to: "linhln2885".into(),
+        to: vec!["linhln2885".into(), "namnh4606".into()],
         start: d("2026-11-10"),
         end: d("2026-11-30"),
     };
     let id = add_transfer(&pool, nov, &t, d("2026-11-15")).await.unwrap();
     assert_eq!(list_transfers(&pool, nov).await.unwrap()[0].transfer, t);
+    for to in [vec![], vec!["THINHNH".to_string()]] {
+        let bad = LeaveTransfer { to, ..t.clone() };
+        assert!(
+            add_transfer(&pool, nov, &bad, d("2026-11-15")).await.is_err(),
+            "no recipient / leaver as recipient"
+        );
+    }
     let calc = generate(&pool, nov, None).await.unwrap();
     assert!(calc.warnings.is_empty(), "{:?}", calc.warnings);
     let row = |c: &str, day: &str| {
@@ -446,6 +453,21 @@ async fn leave_transfers_apply_and_lock_after_15th(pool: PgPool) {
         "locked after the 15th"
     );
     assert!(delete_transfer(&pool, id, d("2026-11-16")).await.is_err());
+
+    // a backup from before several recipients keeps its one recipient
+    let linh: i64 = sqlx::query_scalar("select id from employees where code = 'linhln2885'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let mut old: serde_json::Value = serde_json::from_str(&backup(&pool).await.unwrap()).unwrap();
+    old["schema_version"] = 6.into();
+    old["tables"].as_object_mut().unwrap().remove("leave_transfer_recipients");
+    old["tables"]["leave_transfers"][0]["to_employee_id"] = linh.into();
+    restore(&pool, &old.to_string()).await.unwrap();
+    assert_eq!(
+        list_transfers(&pool, nov).await.unwrap()[0].transfer.to,
+        vec!["linhln2885".to_string()]
+    );
     let bad = LeaveTransfer {
         end: d("2026-12-01"),
         ..t.clone()

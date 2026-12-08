@@ -50,7 +50,7 @@ Phần **Target tháng** và **Phân bổ theo ca** bên dưới cho sửa số 
 
 1. **Import target ngày**: nếu đã nhập workbook ở bước 1 thì đã có; muốn thay chỉ target ngày thì **Import file khác…** (cũng có bảng ghép cột).
 2. **Kiểm tra cấu hình**: phải không còn cảnh báo đỏ.
-   - **Nhân viên nghỉ**: chọn người nghỉ, từ ngày đến ngày, và người nhận. Trong những ngày đó, toàn bộ KPI của người nghỉ được cộng vào người nhận (người nghỉ còn 0). Quản lý không chuyển được (luôn nhận 100%). Chỉ thêm/xoá được **đến hết ngày 15** của tháng; sau ngày 15 là chốt, không sửa được nữa. Bấm **Tạo KPI** để áp dụng.
+   - **Nhân viên nghỉ**: chọn người nghỉ, từ ngày đến ngày, rồi tick những người nhận (mặc định chọn tất cả nhân viên còn lại; **Bỏ chọn tất cả** / **Chọn tất cả** để đổi nhanh). Mỗi ngày nghỉ, KPI của người nghỉ được **chia đều** cho những người nhận có KPI ngày hôm đó (người nghỉ còn 0). Quản lý không chuyển được (luôn nhận 100%). Chỉ thêm/xoá được **đến hết ngày 15** của tháng; sau ngày 15 là chốt, không sửa được nữa. Bấm **Tạo KPI** để áp dụng.
 3. **Tạo KPI**: mỗi lần tạo là một phiên bản mới, bản cũ giữ nguyên.
 4. **Xem trước** rồi **Duyệt**. Bản đã duyệt không sửa được; muốn thay phải tạo bản mới và xác nhận thay thế.
 
