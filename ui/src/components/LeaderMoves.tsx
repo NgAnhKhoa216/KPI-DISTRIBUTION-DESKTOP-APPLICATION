@@ -74,7 +74,7 @@ export function LeaderMoves({
     try {
       await api.addMove(periodId, { leader, start, members });
       app.toast(
-        `Đã chia nhóm của ${name(leader)} từ ${dateLabel(start)}. Bấm Tạo KPI để áp dụng.`,
+        `Đã ghi ${name(leader)} chuyển đi từ ${dateLabel(start)}. Bấm Tạo KPI để áp dụng.`,
       );
       setLeader("");
       setMembers([]);
@@ -97,6 +97,11 @@ export function LeaderMoves({
   if (!rows || leaders.length < 2) return null;
   return (
     <Panel className="mt-3" title="Trưởng ca luân chuyển chi nhánh khác">
+      <p className="px-4 pt-2 text-muted">
+        Từ ngày chuyển đi, trưởng ca không còn KPI ở chi nhánh này. KPI các
+        trưởng ca còn lại vẫn bằng tổng nhóm gốc trong sơ đồ cây (khớp cây trên
+        web công ty); người nhận chỉ hiện trên sơ đồ cây để theo dõi.
+      </p>
       {rows.length > 0 && (
         <ul className="divide-y divide-line">
           {rows.map((r) => (

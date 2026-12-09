@@ -409,7 +409,7 @@ fn team_leader_is_the_sum_of_the_team_after_leave() {
 }
 
 #[test]
-fn moved_leader_team_goes_to_the_other_leaders_from_the_move_date() {
+fn moved_leader_leaves_and_the_other_leaders_keep_their_own_team() {
     let (_, alloc, days, emps) = november();
     let (_, _, tree) = so_do_input();
     let before = generate_daily_kpis(&emps, &days, &alloc.by_code).rows;
@@ -437,10 +437,9 @@ fn moved_leader_team_goes_to_the_other_leaders_from_the_move_date() {
     let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
     assert!(close(kpi(&rows, &gone, "2026-11-15").unwrap(), sum(&rows, &moved, "2026-11-15")));
     assert!(close(kpi(&rows, &stay, "2026-11-15").unwrap(), sum(&rows, &kept, "2026-11-15")));
-    let all: Vec<String> = kept.iter().chain(&moved).cloned().collect();
     assert!(
-        close(kpi(&rows, &stay, "2026-11-16").unwrap(), sum(&rows, &all, "2026-11-16")),
-        "the other leader sums both teams from the move date"
+        close(kpi(&rows, &stay, "2026-11-16").unwrap(), sum(&rows, &kept, "2026-11-16")),
+        "the other leader keeps the sum of their own team (the company web's tree)"
     );
     assert_eq!(rows.len(), before.len() - 15, "the moved leader loses 15 days (16-30/11)");
 }

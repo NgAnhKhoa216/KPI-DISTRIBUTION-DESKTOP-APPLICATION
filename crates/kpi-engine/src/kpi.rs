@@ -269,8 +269,8 @@ pub fn apply_leave_transfers(rows: &mut [DailyEmployeeKpi], transfers: &[LeaveTr
     warnings
 }
 
-/// Trưởng ca luân chuyển chi nhánh khác: from `start` the leader has no KPI here, and each of
-/// their members joins the team of the leader named next to them (`members`: member, new leader).
+/// Trưởng ca luân chuyển chi nhánh khác: from `start` the leader has no KPI here. `members`
+/// (member, new leader) is shown on the org chart only: leaders keep the sum of their own team.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LeaderMove {
     pub leader: String,
@@ -281,7 +281,7 @@ pub struct LeaderMove {
 /// Leader moves, leave transfers, then each team leader's day = the sum of the members of their
 /// team that day (after the transfers), so a member's leave days drop out of the leader's KPI too.
 /// Leaders are never recipients (their KPI is the team sum), and a leader's own leave days stay as
-/// transferred. A moved leader's rows from the move date are removed.
+/// transferred. A moved leader's rows from the move date are removed; their members join no one.
 pub fn apply_leave_and_teams(
     rows: &mut Vec<DailyEmployeeKpi>,
     transfers: &[LeaveTransfer],
@@ -313,7 +313,8 @@ pub fn apply_leave_and_teams(
             .iter()
             .any(|t| t.from.eq_ignore_ascii_case(code) && t.start <= d && d <= t.end)
     };
-    // member -> leader from the tree, then the moves in date order
+    // member -> leader from the tree as built (the company web checks each leader against the
+    // children of that tree, so members of a moved leader are not added to anyone)
     let base: HashMap<String, String> = tree
         .teams
         .iter()
@@ -325,21 +326,10 @@ pub fn apply_leave_and_teams(
                 .map(move |m| (m.to_lowercase(), l.clone()))
         })
         .collect();
-    let mut moves = moves.to_vec();
-    moves.sort_by_key(|m| m.start);
-    let leader_of = |member: &str, d: NaiveDate| {
-        let mut l = base.get(member).cloned();
-        for m in moves.iter().filter(|m| m.start <= d) {
-            if let Some((_, to)) = m.members.iter().find(|(c, _)| c.eq_ignore_ascii_case(member)) {
-                l = Some(to.to_lowercase());
-            }
-        }
-        l
-    };
     let mut sums: HashMap<(String, NaiveDate), KpiValues> = HashMap::new();
     for r in rows.iter() {
         let code = r.employee_code.to_lowercase();
-        if let Some(l) = leader_of(&code, r.target_date).filter(|l| *l != code) {
+        if let Some(l) = base.get(&code).cloned().filter(|l| *l != code) {
             let e = sums.entry((l, r.target_date)).or_insert(r.kpi.zip(r.kpi, |_, _| 0.0));
             *e = e.zip(r.kpi, |a, b| a + b);
         }
