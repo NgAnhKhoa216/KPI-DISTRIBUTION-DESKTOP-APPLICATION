@@ -257,6 +257,8 @@ export const api = {
     invoke<number>("save_employee", { storeId, id, emp }),
   setEmployeeActive: (id: number, active: boolean) =>
     invoke<void>("set_employee_active", { id, active }),
+  swapCodeSale: (storeId: number) =>
+    invoke<number>("swap_code_sale", { storeId }),
   listPeriods: (storeId: number) =>
     invoke<PeriodRow[]>("list_periods", { storeId }),
   createPeriod: (storeId: number, params: MonthlyParams) =>

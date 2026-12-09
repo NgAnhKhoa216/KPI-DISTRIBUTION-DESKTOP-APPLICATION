@@ -539,6 +539,27 @@ async fn leader_move_hands_the_team_to_other_leaders(pool: PgPool) {
     assert!(list_moves(&pool, nov).await.unwrap().is_empty());
 }
 
+/// Đổi chỗ Mã NV ↔ Sale: every employee with a Sale swaps both; a second swap restores them.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn swap_code_and_sale(pool: PgPool) {
+    let period = seed(&pool).await;
+    let store: i64 = sqlx::query_scalar("select store_id from monthly_kpi_periods where id = $1")
+        .bind(period)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let before = list_employees(&pool, store).await.unwrap();
+    let n = swap_code_sale(&pool, store).await.unwrap();
+    assert_eq!(n as usize, before.iter().filter(|e| !e.sale.trim().is_empty()).count());
+    let after = list_employees(&pool, store).await.unwrap();
+    let b = before.iter().find(|e| !e.sale.trim().is_empty()).unwrap();
+    let a = after.iter().find(|e| e.id == b.id).unwrap();
+    assert_eq!((a.code.as_str(), a.sale.as_str()), (b.sale.as_str(), b.code.as_str()));
+    swap_code_sale(&pool, store).await.unwrap();
+    let back = list_employees(&pool, store).await.unwrap();
+    assert_eq!(back.iter().find(|e| e.id == b.id).unwrap().code, b.code);
+}
+
 /// What can be created can be deleted: a preview version, a month (approved KPI included), an
 /// unused employee, and a whole store. Approved rows stay frozen outside a month delete.
 #[sqlx::test(migrator = "kpi_db::MIGRATOR")]

@@ -608,3 +608,8 @@ pub async fn add_move(st: State<'_, AppState>, period_id: i64, moved: kpi_engine
 pub async fn delete_move(st: State<'_, AppState>, id: i64) -> Res<()> {
     db::delete_move(&pool(&st).await?, id).await.map_err(s)
 }
+
+#[tauri::command]
+pub async fn swap_code_sale(st: State<'_, AppState>, store_id: i64) -> Res<u64> {
+    db::swap_code_sale(&pool(&st).await?, store_id).await.map_err(s)
+}

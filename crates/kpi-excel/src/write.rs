@@ -3,7 +3,7 @@
 use crate::{Error, Result};
 use chrono::{Datelike, NaiveDate};
 use kpi_engine::{DailyEmployeeKpi, Metric};
-use rust_xlsxwriter::{Format, Workbook, Worksheet};
+use rust_xlsxwriter::{Format, FormatAlign, Workbook, Worksheet};
 use std::path::Path;
 
 /// Row 6 of the output sheet (Vietnamese headers).
@@ -57,20 +57,50 @@ fn xl(e: rust_xlsxwriter::XlsxError) -> Error {
     Error::Write(e.to_string())
 }
 
-/// Same layout as the original sheet: title rows 1-5, headers row 6, codes row 7, data from row 8.
+/// Same layout and look as the store's import template: title rows 1-5, headers row 6, codes row 7,
+/// data from row 8, Times New Roman, green headers on the import columns, hidden `_mapping` sheet.
 /// Dates and codes are text (as in the template, D8); metrics are numbers rounded to 2 decimals.
 pub fn write_kpi_template(path: &Path, store_name: &str, month: NaiveDate, rows: &[DailyEmployeeKpi]) -> Result<()> {
+    const FONT: &str = "Times New Roman";
+    // columns with the green header fill in the template (A, D, E, H-P)
+    const GREEN: [u16; 12] = [0, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    const WIDTHS: [f64; 17] = [
+        13.0, 8.43, 21.0, 15.0, 24.0, 15.0, 20.0, 19.0, 22.0, 12.0, 15.0, 14.0, 27.0, 17.0, 20.0, 19.0, 8.43,
+    ];
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet().set_name("KPI target nhân viên ngày").map_err(xl)?;
-    let bold = Format::new().set_bold();
-    ws.write_string_with_format(0, 0, "FILE MẪU ĐỂ IMPORT KPI NHÂN VIÊN THEO NGÀY", &bold)
+    let title = Format::new()
+        .set_font_name(FONT)
+        .set_font_size(14)
+        .set_bold()
+        .set_font_color(0x2F5D50)
+        .set_background_color(0xFFFFFF)
+        .set_align(FormatAlign::Center)
+        .set_align(FormatAlign::VerticalCenter);
+    let sub = title.clone().set_text_wrap();
+    ws.merge_range(0, 0, 0, 16, "FILE MẪU ĐỂ IMPORT KPI NHÂN VIÊN THEO NGÀY", &title)
         .map_err(xl)?;
-    ws.write_string(2, 0, format!("Cửa hàng : {store_name}")).map_err(xl)?;
-    ws.write_string(3, 0, format!("Tháng/Năm : {:02}/{}", month.month(), month.year()))
+    ws.merge_range(2, 0, 2, 4, &format!("Cửa hàng : {store_name}"), &sub).map_err(xl)?;
+    ws.merge_range(3, 0, 3, 4, &format!("Tháng/Năm : {:02}/{}", month.month(), month.year()), &sub)
         .map_err(xl)?;
-    for (c, (h, code)) in OUTPUT_HEADERS.iter().zip(OUTPUT_CODES).enumerate() {
-        ws.write_string_with_format(5, c as u16, *h, &bold).map_err(xl)?;
-        ws.write_string(6, c as u16, code).map_err(xl)?;
+    ws.set_row_height(0, 28).map_err(xl)?;
+    ws.set_row_height(2, 22).map_err(xl)?;
+    ws.set_row_height(3, 22).map_err(xl)?;
+    let head = Format::new().set_font_name(FONT).set_font_size(13).set_bold();
+    let code = head.clone().set_font_color(0x6B7280);
+    let data = Format::new().set_font_name(FONT).set_font_size(12);
+    for (c, (h, k)) in OUTPUT_HEADERS.iter().zip(OUTPUT_CODES).enumerate() {
+        let c = c as u16;
+        let fill = |f: &Format| {
+            if GREEN.contains(&c) {
+                f.clone().set_background_color(0xDCFCE7)
+            } else {
+                f.clone()
+            }
+        };
+        ws.write_string_with_format(5, c, *h, &fill(&head)).map_err(xl)?;
+        ws.write_string_with_format(6, c, k, &fill(&code)).map_err(xl)?;
+        ws.set_column_width(c, WIDTHS[c as usize]).map_err(xl)?;
     }
     for (i, r) in rows.iter().enumerate() {
         let row = 7 + i as u32;
@@ -84,14 +114,29 @@ pub fn write_kpi_template(path: &Path, store_name: &str, month: NaiveDate, rows:
             r.employee_role_name.clone(),
         ];
         for (c, t) in texts.iter().enumerate() {
-            ws.write_string(row, c as u16, t).map_err(xl)?;
+            ws.write_string_with_format(row, c as u16, t, &data).map_err(xl)?;
         }
         for (j, m) in Metric::ALL.iter().enumerate() {
-            ws.write_number(row, 7 + j as u16, round2(r.kpi.get(*m))).map_err(xl)?;
+            ws.write_number_with_format(row, 7 + j as u16, round2(r.kpi.get(*m)), &data)
+                .map_err(xl)?;
         }
-        ws.write_string(row, 16, &r.tree_rule_warning).map_err(xl)?;
+        ws.write_string_with_format(row, 16, &r.tree_rule_warning, &data).map_err(xl)?;
     }
-    widths(ws)?;
+    let map = wb.add_worksheet().set_name("_mapping").map_err(xl)?;
+    for (i, (code, name)) in [
+        ("category_code", "category_name"),
+        ("BIA_DRINK", "BIA / THỨC UỐNG"),
+        ("COMBO", "COMBO"),
+        ("GIFT", "QUÀ TẶNG"),
+        ("FOOD", "THỨC ĂN"),
+    ]
+    .iter()
+    .enumerate()
+    {
+        map.write_string(i as u32, 0, *code).map_err(xl)?;
+        map.write_string(i as u32, 1, *name).map_err(xl)?;
+    }
+    map.set_very_hidden(true);
     wb.save(path).map_err(xl)
 }
 

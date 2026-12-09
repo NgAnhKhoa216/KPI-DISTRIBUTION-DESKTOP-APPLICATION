@@ -98,6 +98,31 @@ export default function Employees() {
     }
   }
 
+  async function swap() {
+    if (!storeId) return;
+    const ok = await app.confirm({
+      title: "Đổi chỗ Mã NV và Sale?",
+      body: (
+        <p>
+          Mọi nhân viên của chi nhánh có Sale sẽ đổi: Mã NV thành Sale, Sale
+          thành Mã NV (ví dụ Mã NV 0150, Sale phonght thành Mã NV phonght, Sale
+          0150). Bấm lại lần nữa để đổi về. Sau đó vào bước 3 tạo lại và duyệt
+          phiên bản KPI để file xuất dùng mã mới.
+        </p>
+      ),
+      ok: "Đổi chỗ",
+    });
+    if (!ok) return;
+    try {
+      const n = await api.swapCodeSale(storeId);
+      app.toast(`Đã đổi chỗ Mã NV và Sale của ${n} nhân viên.`);
+      await load();
+      await app.reload();
+    } catch (err) {
+      app.fail(err);
+    }
+  }
+
   async function remove(e: EmployeeRow) {
     const ok = await app.confirm({
       title: `Xoá ${e.name}?`,
@@ -155,12 +180,15 @@ export default function Employees() {
         title="Nhân viên"
         description="Mã nhân viên phải khớp tên trong sơ đồ cây (không phân biệt hoa thường). Vai trò QUẢN LÝ luôn nhận 100% target ngày."
         actions={
-          <Button
-            variant="primary"
-            onClick={() => setEdit({ id: null, v: blank })}
-          >
-            Thêm nhân viên
-          </Button>
+          <>
+            <Button onClick={() => void swap()}>Đổi chỗ Mã NV ↔ Sale</Button>
+            <Button
+              variant="primary"
+              onClick={() => setEdit({ id: null, v: blank })}
+            >
+              Thêm nhân viên
+            </Button>
+          </>
         }
       />
       <div className="grid grid-cols-[minmax(0,1fr)_240px] gap-4">
