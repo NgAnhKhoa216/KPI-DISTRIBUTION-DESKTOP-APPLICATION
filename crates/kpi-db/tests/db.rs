@@ -557,6 +557,17 @@ async fn swap_code_and_sale(pool: PgPool) {
     assert_eq!(back.iter().find(|e| e.id == b.id).unwrap().code, b.code);
 }
 
+/// Sửa chi nhánh: code and name change; a code taken by another store is refused.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn update_store_code_and_name(pool: PgPool) {
+    let a = create_store(&pool, "7", "Dương Bá Trạc", 24.0).await.unwrap();
+    create_store(&pool, "8", "Khác", 24.0).await.unwrap();
+    update_store(&pool, a, "7", "ICOOL Dương Bá Trạc").await.unwrap();
+    let s = list_stores(&pool).await.unwrap().into_iter().find(|s| s.id == a).unwrap();
+    assert_eq!((s.code.as_str(), s.name.as_str()), ("7", "ICOOL Dương Bá Trạc"));
+    assert!(update_store(&pool, a, "8", "x").await.is_err(), "code already used");
+}
+
 /// What can be created can be deleted: a preview version, a month (approved KPI included), an
 /// unused employee, and a whole store. Approved rows stay frozen outside a month delete.
 #[sqlx::test(migrator = "kpi_db::MIGRATOR")]

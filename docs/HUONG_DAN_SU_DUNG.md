@@ -12,7 +12,7 @@ Quy tắc cố định: **QUẢN LÝ luôn nhận 100% target ngày của cửa 
 
 ## 2. Việc hằng tháng: 4 bước
 
-Thanh bên trái đánh số theo thứ tự làm việc. Chọn **Cửa hàng** và **Kỳ KPI** (tháng) ở thanh trên cùng. Bấm **Chi nhánh…** cạnh ô cửa hàng để thêm chi nhánh mới (mã, tên, số phòng) hoặc xoá chi nhánh đang chọn.
+Thanh bên trái đánh số theo thứ tự làm việc. Chọn **Cửa hàng** và **Kỳ KPI** (tháng) ở thanh trên cùng. Bấm **Chi nhánh…** cạnh ô cửa hàng để **sửa mã / tên** chi nhánh đang chọn (tên này ghi vào cột store_name của file xuất, VD `ICOOL Dương Bá Trạc`; sửa xong tạo lại phiên bản KPI), thêm chi nhánh mới (mã, tên, số phòng) hoặc xoá chi nhánh đang chọn.
 
 ![Tổng quan](huong-dan/tong-quan.png)
 
@@ -79,7 +79,7 @@ Sheet `So do` đọc theo nhãn dòng (`Ca làm việc`, `Quản lý`, `Trưởn
 
 ## 4. Thực đạt cuối tháng (Tổng quan)
 
-Màn hình **Tổng quan** có bảng **Thực đạt cuối tháng**: chọn chỉ số (Số bill, Điểm Bia/TU…), gõ thực đạt của từng nhân viên rồi bấm Enter. App so với target tháng (tổng KPI ngày của phiên bản đã duyệt, chưa duyệt thì phiên bản mới nhất) và tô màu % đạt: xanh từ 100%, vàng từ 80%, đỏ dưới 80%. Dòng Quản lý là thực đạt cả cửa hàng, hiện thành 6 ô tóm tắt phía trên. Thực đạt của **trưởng nhóm** = tổng thực đạt của các nhân viên trong nhóm (app tự cộng, không gõ). Nút **Sơ đồ cây** hiện quản lý → trưởng nhóm → nhân viên, mỗi thẻ có thực đạt / target và vòng % đạt của chỉ số đang chọn.
+Màn hình **Tổng quan** có bảng **Thực đạt cuối tháng**: chọn chỉ số (Số bill, Điểm Bia/TU…), gõ thực đạt của từng nhân viên rồi bấm Enter. App so với target tháng (tổng KPI ngày của phiên bản đã duyệt, chưa duyệt thì phiên bản mới nhất) và tô màu % đạt: xanh từ 100%, vàng từ 80%, đỏ dưới 80%. Dòng Quản lý là thực đạt cả cửa hàng, hiện thành 6 ô tóm tắt phía trên. Thực đạt của **trưởng nhóm** = tổng thực đạt của các nhân viên trong nhóm (app tự cộng, không gõ). Nút **Sơ đồ cây** (lăn chuột trên sơ đồ để phóng to / thu nhỏ, hoặc dùng nút − / + ở góc; bấm số % để về 100%) hiện quản lý → trưởng nhóm → nhân viên, mỗi thẻ có thực đạt / target và vòng % đạt của chỉ số đang chọn.
 
 **Tổng điểm** (sau Điểm Thức ăn) tính như cột Tổng điểm của file báo cáo: target = Điểm Bia/TU + Combo + Quà + Thức ăn; thực đạt khi nhập file = 4 nhóm điểm TT + Điểm bill thêm + Điểm OUTSIDE (không tính khen/chê). Chưa nhập file thì thực đạt tạm bằng tổng 4 nhóm điểm đã nhập; gõ số vào ô Tổng điểm để ghi đè.
 

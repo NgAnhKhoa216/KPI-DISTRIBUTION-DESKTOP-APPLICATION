@@ -56,6 +56,7 @@ pub fn run() {
             commands::save_settings,
             commands::list_stores,
             commands::create_store,
+            commands::update_store,
             commands::list_roles,
             commands::create_role,
             commands::list_employees,

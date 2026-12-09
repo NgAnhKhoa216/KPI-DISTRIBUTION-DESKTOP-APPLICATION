@@ -249,6 +249,8 @@ export const api = {
   listStores: () => invoke<Store[]>("list_stores"),
   createStore: (code: string, name: string, rooms: number) =>
     invoke<number>("create_store", { code, name, rooms }),
+  updateStore: (storeId: number, code: string, name: string) =>
+    invoke<void>("update_store", { storeId, code, name }),
   listRoles: () => invoke<Role[]>("list_roles"),
   createRole: (name: string) => invoke<number>("create_role", { name }),
   listEmployees: (storeId: number) =>

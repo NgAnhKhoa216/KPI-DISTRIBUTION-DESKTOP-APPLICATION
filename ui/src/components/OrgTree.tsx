@@ -155,83 +155,129 @@ export function OrgTree({
     tree.manager ?? rows.find((r) => isManagerRole(r.role))?.code ?? null;
   // open centred on the manager when the chart is wider than the panel
   const box = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const clamp = (z: number) =>
+    Math.min(2, Math.max(0.3, Math.round(z * 10) / 10));
   useEffect(() => {
     const el = box.current;
     if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
   }, []);
+  // mouse wheel zooms the chart (non-passive so the page does not scroll too)
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      setZoom((z) => clamp(z * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
   return (
-    <div ref={box} className="org overflow-x-auto px-4 py-5">
-      <ul className="mx-auto w-max">
-        <li>
-          <Card code={manager} rows={rows} metric={metric} top />
-          {tree.teams.length > 0 && (
-            <ul>
-              {tree.teams.map((team, i) => (
-                <li key={i}>
-                  <Card
-                    code={team.leader}
-                    rows={rows}
-                    metric={metric}
-                    boss={manager ? name(manager) : undefined}
-                    note={(() => {
-                      const m = moves.find((x) => same(x.leader, team.leader));
-                      return m
-                        ? `Chuyển đi từ ${dateLabel(m.start)}`
-                        : undefined;
-                    })()}
-                  />
-                  {(team.members.some((m) => m.employee) ||
-                    moves.some((x) =>
-                      x.members.some(([, to]) => same(to, team.leader)),
-                    )) && (
-                    <ul>
-                      {team.members
-                        .filter((m) => m.employee)
-                        .map((m, j) => (
-                          <li key={j}>
-                            <Card
-                              code={m.employee}
-                              rows={rows}
-                              metric={metric}
-                              boss={team.leader ? name(team.leader) : undefined}
-                              note={(() => {
-                                const mv = moves.find((x) =>
-                                  same(x.leader, team.leader),
-                                );
-                                const to = mv?.members.find(([c]) =>
-                                  same(c, m.employee),
-                                )?.[1];
-                                return mv && to
-                                  ? `Từ ${dateLabel(mv.start)} sang nhóm ${name(to)}`
-                                  : undefined;
-                              })()}
-                            />
-                          </li>
-                        ))}
-                      {moves.flatMap((mv) => {
-                        const got = mv.members.filter(([, to]) =>
-                          same(to, team.leader),
+    <div className="relative">
+      <div className="absolute right-3 top-2 z-10 flex items-center gap-1 rounded-lg border border-line bg-white/90 px-1 py-0.5 text-[12px] shadow-sm">
+        <button
+          type="button"
+          className="size-6 rounded hover:bg-paper"
+          onClick={() => setZoom((z) => clamp(z - 0.1))}
+          aria-label="Thu nhỏ"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          className="num w-11 rounded hover:bg-paper"
+          onClick={() => setZoom(1)}
+          title="Lăn chuột trên sơ đồ để phóng to / thu nhỏ; bấm để về 100%"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          className="size-6 rounded hover:bg-paper"
+          onClick={() => setZoom((z) => clamp(z + 0.1))}
+          aria-label="Phóng to"
+        >
+          +
+        </button>
+      </div>
+      <div ref={box} className="org max-h-[70vh] overflow-auto px-4 py-5">
+        <ul className="mx-auto w-max" style={{ zoom }}>
+          <li>
+            <Card code={manager} rows={rows} metric={metric} top />
+            {tree.teams.length > 0 && (
+              <ul>
+                {tree.teams.map((team, i) => (
+                  <li key={i}>
+                    <Card
+                      code={team.leader}
+                      rows={rows}
+                      metric={metric}
+                      boss={manager ? name(manager) : undefined}
+                      note={(() => {
+                        const m = moves.find((x) =>
+                          same(x.leader, team.leader),
                         );
-                        return got.length
-                          ? [
-                              <li key={`mv-${mv.leader}`}>
-                                <Received
-                                  from={name(mv.leader)}
-                                  start={mv.start}
-                                  names={got.map(([c]) => name(c))}
-                                />
-                              </li>,
-                            ]
-                          : [];
-                      })}
-                    </ul>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </li>
-      </ul>
+                        return m
+                          ? `Chuyển đi từ ${dateLabel(m.start)}`
+                          : undefined;
+                      })()}
+                    />
+                    {(team.members.some((m) => m.employee) ||
+                      moves.some((x) =>
+                        x.members.some(([, to]) => same(to, team.leader)),
+                      )) && (
+                      <ul>
+                        {team.members
+                          .filter((m) => m.employee)
+                          .map((m, j) => (
+                            <li key={j}>
+                              <Card
+                                code={m.employee}
+                                rows={rows}
+                                metric={metric}
+                                boss={
+                                  team.leader ? name(team.leader) : undefined
+                                }
+                                note={(() => {
+                                  const mv = moves.find((x) =>
+                                    same(x.leader, team.leader),
+                                  );
+                                  const to = mv?.members.find(([c]) =>
+                                    same(c, m.employee),
+                                  )?.[1];
+                                  return mv && to
+                                    ? `Từ ${dateLabel(mv.start)} sang nhóm ${name(to)}`
+                                    : undefined;
+                                })()}
+                              />
+                            </li>
+                          ))}
+                        {moves.flatMap((mv) => {
+                          const got = mv.members.filter(([, to]) =>
+                            same(to, team.leader),
+                          );
+                          return got.length
+                            ? [
+                                <li key={`mv-${mv.leader}`}>
+                                  <Received
+                                    from={name(mv.leader)}
+                                    start={mv.start}
+                                    names={got.map(([c]) => name(c))}
+                                  />
+                                </li>,
+                              ]
+                            : [];
+                        })}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        </ul>
+      </div>
     </div>
   );
 }

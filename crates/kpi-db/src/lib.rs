@@ -80,6 +80,25 @@ pub async fn create_store(pool: &PgPool, code: &str, name: &str, rooms: f64) -> 
     )
 }
 
+/// Đổi mã / tên chi nhánh. KPI versions already made keep the old name in their rows: generate a
+/// new version to use the new one.
+pub async fn update_store(pool: &PgPool, id: i64, code: &str, name: &str) -> Result<()> {
+    let n = sqlx::query("update stores set code = $2, name = $3 where id = $1")
+        .bind(id)
+        .bind(code)
+        .bind(name)
+        .execute(pool)
+        .await
+        .map_err(|e| match &e {
+            sqlx::Error::Database(d) if d.is_unique_violation() => Error::Invalid(format!("Mã chi nhánh {code} đã có")),
+            _ => e.into(),
+        })?;
+    if n.rows_affected() == 0 {
+        return Err(Error::NotFound(format!("chi nhánh #{id}")));
+    }
+    Ok(())
+}
+
 pub async fn create_role(pool: &PgPool, name: &str) -> Result<i64> {
     Ok(sqlx::query_scalar("insert into employee_roles (name) values ($1) returning id")
         .bind(name)

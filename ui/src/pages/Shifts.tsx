@@ -131,12 +131,21 @@ export default function Shifts() {
     </Select>
   );
   const figures = (n?: NodeAllocation) => (
-    <div className="num grid grid-cols-3 gap-2 text-[12px] text-muted">
-      <span title="% doanh thu">{n?.employee ? pct(n.dt_pct, 3) : "–"}</span>
-      <span title="Số bill tháng">{n?.employee ? num(n.bills, 1) : "–"}</span>
-      <span title="% bill" className="text-ink">
-        {n?.employee ? pct(n.bill_pct, 3) : "–"}
-      </span>
+    <div className="num mt-1.5 grid grid-cols-3 gap-1 text-[11px]">
+      {[
+        ["%dt", n?.employee ? pct(n.dt_pct, 3) : "–", "% doanh thu"],
+        ["Bill tháng", n?.employee ? num(n.bills, 1) : "–", "Số bill tháng"],
+        ["%bill", n?.employee ? pct(n.bill_pct, 3) : "–", "% bill"],
+      ].map(([k, v, t]) => (
+        <span
+          key={k}
+          title={t}
+          className="flex items-baseline justify-between gap-1 rounded bg-paper px-1.5 py-0.5"
+        >
+          <span className="text-muted">{k}</span>
+          <b className="font-semibold text-ink">{v}</b>
+        </span>
+      ))}
     </div>
   );
   const manager = d.preview?.nodes[0];
@@ -207,6 +216,7 @@ export default function Shifts() {
         {tree.teams.map((t, i) => (
           <Panel
             key={i}
+            className="border-t-4 border-t-act shadow-sm"
             title={
               <Input
                 aria-label="Tên nhóm ca"
@@ -218,7 +228,7 @@ export default function Shifts() {
             }
             actions={
               <>
-                <span className="num text-muted">
+                <span className="num rounded-full bg-act/10 px-2 py-0.5 text-[12px] font-semibold text-act">
                   {pct(nodeOf[i]?.[0]?.dt_pct, 3)} dt
                 </span>
                 <Button
@@ -230,6 +240,7 @@ export default function Shifts() {
                     })
                   }
                   aria-label="Xoá nhóm ca"
+                  className="whitespace-nowrap"
                 >
                   Xoá nhóm
                 </Button>
@@ -262,26 +273,29 @@ export default function Shifts() {
                 </option>
               </Select>
             </div>
-            <div className="grid grid-cols-3 gap-2 border-b border-line px-4 pt-2 text-[11px] text-muted">
-              <span className="col-span-3 grid grid-cols-3 text-right">
-                <span>%dt</span>
-                <span>Bill tháng</span>
-                <span>%bill</span>
-              </span>
-            </div>
-            <div className="border-b border-line bg-paper/60 px-4 py-2">
-              <div className="mb-1 text-[12px] font-semibold">Trưởng ca</div>
+            <div className="border-b border-l-4 border-line border-l-act bg-act/5 px-4 py-3">
+              <div className="mb-1.5 flex items-center gap-2">
+                <span className="rounded-full bg-act px-2 py-0.5 text-[11px] font-semibold text-white">
+                  ★ Trưởng ca
+                </span>
+                <span className="text-[11px] text-muted">
+                  KPI = tổng nhân viên trong nhóm
+                </span>
+              </div>
               {pick(
                 t.leader,
                 (v) => setTeam(i, { ...t, leader: v }),
                 `Trưởng ${teamLabel(t)}`,
               )}
-              <div className="mt-1">{figures(nodeOf[i]?.[0])}</div>
+              {figures(nodeOf[i]?.[0])}
             </div>
             <ul className="divide-y divide-line">
               {t.members.map((m, j) => (
-                <li key={j} className="px-4 py-2">
-                  <div className="mb-1 flex items-center gap-2">
+                <li key={j} className="px-4 py-2.5 hover:bg-paper/50">
+                  <div className="mb-1.5 flex items-center gap-2">
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-line text-[10px] font-semibold text-ink-soft">
+                      {j + 1}
+                    </span>
                     <Select
                       aria-label="Ca"
                       value={m.shift}
@@ -326,7 +340,7 @@ export default function Shifts() {
                       }),
                     "Nhân viên",
                   )}
-                  <div className="mt-1">{figures(nodeOf[i]?.[1 + j])}</div>
+                  {figures(nodeOf[i]?.[1 + j])}
                 </li>
               ))}
             </ul>
