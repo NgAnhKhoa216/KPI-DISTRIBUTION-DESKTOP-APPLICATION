@@ -391,7 +391,7 @@ fn team_leader_is_the_sum_of_the_team_after_leave() {
         start: date("2026-11-10"),
         end: date("2026-11-12"),
     };
-    assert!(apply_leave_and_teams(&mut rows, &[t], &tree).is_empty());
+    assert!(apply_leave_and_teams(&mut rows, &[t], &tree, &[]).is_empty());
     for d in ["2026-11-09", "2026-11-11"] {
         assert!(
             (kpi(&rows, &leader, d) - team_sum(&rows, d)).abs() < 1e-9,
@@ -406,4 +406,41 @@ fn team_leader_is_the_sum_of_the_team_after_leave() {
         (kpi(&rows, &elsewhere, "2026-11-11") - kpi(&before, &elsewhere, "2026-11-11") - kpi(&before, &member, "2026-11-11")).abs() < 1e-9,
         "all of it went to the only non-leader recipient"
     );
+}
+
+#[test]
+fn moved_leader_team_goes_to_the_other_leaders_from_the_move_date() {
+    let (_, alloc, days, emps) = november();
+    let (_, _, tree) = so_do_input();
+    let before = generate_daily_kpis(&emps, &days, &alloc.by_code).rows;
+    let led: Vec<_> = tree.teams.iter().filter(|t| t.leader.is_some()).collect();
+    assert!(led.len() >= 2, "fixture has two teams with a leader");
+    let (gone, stay) = (led[0].leader.clone().unwrap(), led[1].leader.clone().unwrap());
+    let moved: Vec<String> = led[0].members.iter().filter_map(|s| s.employee.clone()).collect();
+    let kept: Vec<String> = led[1].members.iter().filter_map(|s| s.employee.clone()).collect();
+    let kpi = |rs: &[DailyEmployeeKpi], c: &str, d: &str| {
+        rs.iter()
+            .find(|r| r.employee_code.eq_ignore_ascii_case(c) && r.target_date == date(d))
+            .map(|r| r.kpi.get(Metric::BillCount))
+    };
+    let sum = |rs: &[DailyEmployeeKpi], cs: &[String], d: &str| cs.iter().filter_map(|c| kpi(rs, c, d)).sum::<f64>();
+
+    let mut rows = before.clone();
+    let m = LeaderMove {
+        leader: gone.clone(),
+        start: date("2026-11-16"),
+        members: moved.iter().map(|c| (c.clone(), stay.clone())).collect(),
+    };
+    assert!(apply_leave_and_teams(&mut rows, &[], &tree, &[m]).is_empty());
+    assert!(kpi(&rows, &gone, "2026-11-15").is_some(), "still here the day before");
+    assert!(kpi(&rows, &gone, "2026-11-16").is_none(), "no KPI here from the move date");
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    assert!(close(kpi(&rows, &gone, "2026-11-15").unwrap(), sum(&rows, &moved, "2026-11-15")));
+    assert!(close(kpi(&rows, &stay, "2026-11-15").unwrap(), sum(&rows, &kept, "2026-11-15")));
+    let all: Vec<String> = kept.iter().chain(&moved).cloned().collect();
+    assert!(
+        close(kpi(&rows, &stay, "2026-11-16").unwrap(), sum(&rows, &all, "2026-11-16")),
+        "the other leader sums both teams from the move date"
+    );
+    assert_eq!(rows.len(), before.len() - 15, "the moved leader loses 15 days (16-30/11)");
 }

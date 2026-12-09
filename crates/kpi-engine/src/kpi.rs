@@ -269,10 +269,30 @@ pub fn apply_leave_transfers(rows: &mut [DailyEmployeeKpi], transfers: &[LeaveTr
     warnings
 }
 
-/// Leave transfers, then each team leader's day = the sum of their team members' days (after the
-/// transfers), so a member's leave days drop out of the leader's KPI too. Leaders are never
-/// recipients (their KPI is the team sum), and a leader's own leave days stay as transferred.
-pub fn apply_leave_and_teams(rows: &mut [DailyEmployeeKpi], transfers: &[LeaveTransfer], tree: &Tree) -> Vec<Warning> {
+/// Trưởng ca luân chuyển chi nhánh khác: from `start` the leader has no KPI here, and each of
+/// their members joins the team of the leader named next to them (`members`: member, new leader).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LeaderMove {
+    pub leader: String,
+    pub start: NaiveDate,
+    pub members: Vec<(String, String)>,
+}
+
+/// Leader moves, leave transfers, then each team leader's day = the sum of the members of their
+/// team that day (after the transfers), so a member's leave days drop out of the leader's KPI too.
+/// Leaders are never recipients (their KPI is the team sum), and a leader's own leave days stay as
+/// transferred. A moved leader's rows from the move date are removed.
+pub fn apply_leave_and_teams(
+    rows: &mut Vec<DailyEmployeeKpi>,
+    transfers: &[LeaveTransfer],
+    tree: &Tree,
+    moves: &[LeaderMove],
+) -> Vec<Warning> {
+    rows.retain(|r| {
+        !moves
+            .iter()
+            .any(|m| m.leader.eq_ignore_ascii_case(&r.employee_code) && r.target_date >= m.start)
+    });
     let leaders: HashSet<String> = tree
         .teams
         .iter()
@@ -293,24 +313,41 @@ pub fn apply_leave_and_teams(rows: &mut [DailyEmployeeKpi], transfers: &[LeaveTr
             .iter()
             .any(|t| t.from.eq_ignore_ascii_case(code) && t.start <= d && d <= t.end)
     };
-    for team in &tree.teams {
-        let Some(leader) = &team.leader else { continue };
-        let members: HashSet<String> = team
-            .members
-            .iter()
-            .filter_map(|s| s.employee.as_ref())
-            .map(|c| c.to_lowercase())
-            .filter(|c| !c.eq_ignore_ascii_case(leader))
-            .collect();
-        let mut sums: HashMap<NaiveDate, KpiValues> = HashMap::new();
-        for r in rows.iter().filter(|r| members.contains(&r.employee_code.to_lowercase())) {
-            let e = sums.entry(r.target_date).or_insert(r.kpi.zip(r.kpi, |_, _| 0.0));
+    // member -> leader from the tree, then the moves in date order
+    let base: HashMap<String, String> = tree
+        .teams
+        .iter()
+        .filter_map(|t| t.leader.as_ref().map(|l| (t, l.to_lowercase())))
+        .flat_map(|(t, l)| {
+            t.members
+                .iter()
+                .filter_map(|s| s.employee.as_ref())
+                .map(move |m| (m.to_lowercase(), l.clone()))
+        })
+        .collect();
+    let mut moves = moves.to_vec();
+    moves.sort_by_key(|m| m.start);
+    let leader_of = |member: &str, d: NaiveDate| {
+        let mut l = base.get(member).cloned();
+        for m in moves.iter().filter(|m| m.start <= d) {
+            if let Some((_, to)) = m.members.iter().find(|(c, _)| c.eq_ignore_ascii_case(member)) {
+                l = Some(to.to_lowercase());
+            }
+        }
+        l
+    };
+    let mut sums: HashMap<(String, NaiveDate), KpiValues> = HashMap::new();
+    for r in rows.iter() {
+        let code = r.employee_code.to_lowercase();
+        if let Some(l) = leader_of(&code, r.target_date).filter(|l| *l != code) {
+            let e = sums.entry((l, r.target_date)).or_insert(r.kpi.zip(r.kpi, |_, _| 0.0));
             *e = e.zip(r.kpi, |a, b| a + b);
         }
-        for r in rows.iter_mut() {
-            if r.employee_code.eq_ignore_ascii_case(leader) && !is_manager(&r.employee_role_name) && !on_leave(leader, r.target_date) {
-                r.kpi = sums.get(&r.target_date).copied().unwrap_or(r.kpi.zip(r.kpi, |_, _| 0.0));
-            }
+    }
+    for r in rows.iter_mut() {
+        let code = r.employee_code.to_lowercase();
+        if leaders.contains(&code) && !is_manager(&r.employee_role_name) && !on_leave(&code, r.target_date) {
+            r.kpi = sums.get(&(code, r.target_date)).copied().unwrap_or(r.kpi.zip(r.kpi, |_, _| 0.0));
         }
     }
     warnings

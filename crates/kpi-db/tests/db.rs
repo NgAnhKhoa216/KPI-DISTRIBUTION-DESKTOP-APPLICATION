@@ -480,6 +480,65 @@ async fn leave_transfers_apply_and_lock_after_15th(pool: PgPool) {
     assert!(list_transfers(&pool, nov).await.unwrap().is_empty());
 }
 
+/// Trưởng ca luân chuyển: from the move date the leader has no rows and the other leader's KPI is
+/// the sum of both teams.
+#[sqlx::test(migrator = "kpi_db::MIGRATOR")]
+async fn leader_move_hands_the_team_to_other_leaders(pool: PgPool) {
+    let nov = seed(&pool).await;
+    let d = |s: &str| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap();
+    let (_, _, tree) = so_do_input();
+    let led: Vec<_> = tree.teams.iter().filter(|t| t.leader.is_some()).collect();
+    let (gone, stay) = (led[0].leader.clone().unwrap(), led[1].leader.clone().unwrap());
+    let m = LeaderMove {
+        leader: gone.clone(),
+        start: d("2026-11-20"),
+        members: led[0]
+            .members
+            .iter()
+            .filter_map(|s| s.employee.clone())
+            .map(|c| (c, stay.clone()))
+            .collect(),
+    };
+    let id = add_move(&pool, nov, &m).await.unwrap();
+    assert!(add_move(&pool, nov, &m).await.is_err(), "one move per leader and month");
+    let bad = LeaderMove {
+        start: d("2026-12-01"),
+        ..m.clone()
+    };
+    assert!(add_move(&pool, nov, &bad).await.is_err(), "date in the month");
+    let mut got = list_moves(&pool, nov).await.unwrap()[0].moved.clone();
+    got.members.sort();
+    let mut want = m.clone();
+    want.members.sort();
+    assert_eq!(got, want);
+
+    let calc = generate(&pool, nov, None).await.unwrap();
+    let has = |c: &str, day: &str| {
+        calc.rows
+            .iter()
+            .any(|r| r.employee_code.eq_ignore_ascii_case(c) && r.target_date == d(day))
+    };
+    assert!(has(&gone, "2026-11-19") && !has(&gone, "2026-11-20"));
+    let bills = |day: &str, codes: &[String]| -> f64 {
+        calc.rows
+            .iter()
+            .filter(|r| r.target_date == d(day) && codes.iter().any(|c| c.eq_ignore_ascii_case(&r.employee_code)))
+            .map(|r| r.kpi.bill_count)
+            .sum()
+    };
+    let members: Vec<String> = led[..2]
+        .iter()
+        .flat_map(|t| t.members.iter().filter_map(|s| s.employee.clone()))
+        .collect();
+    assert!((bills("2026-11-25", std::slice::from_ref(&stay)) - bills("2026-11-25", &members)).abs() < 1e-9);
+
+    // the backup carries the move
+    restore(&pool, &backup(&pool).await.unwrap()).await.unwrap();
+    assert_eq!(list_moves(&pool, nov).await.unwrap().len(), 1);
+    delete_move(&pool, id).await.unwrap();
+    assert!(list_moves(&pool, nov).await.unwrap().is_empty());
+}
+
 /// What can be created can be deleted: a preview version, a month (approved KPI included), an
 /// unused employee, and a whole store. Approved rows stay frozen outside a month delete.
 #[sqlx::test(migrator = "kpi_db::MIGRATOR")]

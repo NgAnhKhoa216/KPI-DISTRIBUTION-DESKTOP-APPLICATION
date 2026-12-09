@@ -494,7 +494,9 @@ pub async fn generate(pool: &PgPool, period_id: i64, user: Option<i64>) -> Resul
         .into_iter()
         .map(|t| t.transfer)
         .collect();
-    gen.warnings.extend(apply_leave_and_teams(&mut gen.rows, &transfers, &inp.tree));
+    let moves: Vec<LeaderMove> = crate::list_moves(pool, period_id).await?.into_iter().map(|m| m.moved).collect();
+    gen.warnings
+        .extend(apply_leave_and_teams(&mut gen.rows, &transfers, &inp.tree, &moves));
     let mut warnings = alloc.warnings.clone();
     warnings.extend(validate_daily_targets(inp.params.month, &days));
     warnings.extend(check_month_totals(&targets, &days));
@@ -510,7 +512,7 @@ pub async fn generate(pool: &PgPool, period_id: i64, user: Option<i64>) -> Resul
         .bind(period_id)
         .fetch_one(&mut *tx)
         .await?;
-    let inputs = json!({ "params": inp.params, "targets": targets, "shifts": inp.shifts, "tree": inp.tree, "shift_results": alloc.shifts, "leave_transfers": transfers });
+    let inputs = json!({ "params": inp.params, "targets": targets, "shifts": inp.shifts, "tree": inp.tree, "shift_results": alloc.shifts, "leave_transfers": transfers, "leader_moves": moves });
     let calc_id: i64 = sqlx::query_scalar(
         "insert into calculation_history (period_id, version, status, engine_version, inputs, warnings, created_by)
          values ($1, $2, 'PREVIEW', $3, $4, $5, $6) returning id",

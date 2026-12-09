@@ -48,12 +48,17 @@ pub const OUTPUT_CODES: [&str; 17] = [
     "tree_rule_warning",
 ];
 
+/// The KPI file keeps 2 decimals (14.82), as the store's import template does.
+fn round2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
 fn xl(e: rust_xlsxwriter::XlsxError) -> Error {
     Error::Write(e.to_string())
 }
 
 /// Same layout as the original sheet: title rows 1-5, headers row 6, codes row 7, data from row 8.
-/// Dates and codes are text (as in the template, D8); metrics are numbers at full precision.
+/// Dates and codes are text (as in the template, D8); metrics are numbers rounded to 2 decimals.
 pub fn write_kpi_template(path: &Path, store_name: &str, month: NaiveDate, rows: &[DailyEmployeeKpi]) -> Result<()> {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet().set_name("KPI target nhân viên ngày").map_err(xl)?;
@@ -82,7 +87,7 @@ pub fn write_kpi_template(path: &Path, store_name: &str, month: NaiveDate, rows:
             ws.write_string(row, c as u16, t).map_err(xl)?;
         }
         for (j, m) in Metric::ALL.iter().enumerate() {
-            ws.write_number(row, 7 + j as u16, r.kpi.get(*m)).map_err(xl)?;
+            ws.write_number(row, 7 + j as u16, round2(r.kpi.get(*m))).map_err(xl)?;
         }
         ws.write_string(row, 16, &r.tree_rule_warning).map_err(xl)?;
     }
@@ -129,7 +134,7 @@ pub fn write_monthly_summary(path: &Path, store_name: &str, month: NaiveDate, ro
         }
         ws.write_number(row, 4, *days).map_err(xl)?;
         for (j, v) in s.iter().enumerate() {
-            ws.write_number(row, 5 + j as u16, *v).map_err(xl)?;
+            ws.write_number(row, 5 + j as u16, round2(*v)).map_err(xl)?;
         }
     }
     widths(ws)?;
