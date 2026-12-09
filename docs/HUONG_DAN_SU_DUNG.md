@@ -51,6 +51,7 @@ Phần **Target tháng** và **Phân bổ theo ca** bên dưới cho sửa số 
 1. **Import target ngày**: nếu đã nhập workbook ở bước 1 thì đã có; muốn thay chỉ target ngày thì **Import file khác…** (cũng có bảng ghép cột).
 2. **Kiểm tra cấu hình**: phải không còn cảnh báo đỏ.
    - **Nhân viên nghỉ**: chọn người nghỉ, từ ngày đến ngày, rồi tick những người nhận (mặc định chọn tất cả nhân viên còn lại; **Bỏ chọn tất cả** / **Chọn tất cả** để đổi nhanh). Mỗi ngày nghỉ, KPI của người nghỉ được **chia đều** cho những người nhận có KPI ngày hôm đó (người nghỉ còn 0). **Trưởng nhóm** (trưởng ca trong sơ đồ cây) không nhận KPI chia: KPI ngày của trưởng nhóm luôn bằng **tổng KPI của nhóm mình**, nên khi nhân viên trong nhóm nghỉ và KPI chuyển sang nhóm khác thì KPI trưởng nhóm cũng giảm theo những ngày đó. Quản lý không chuyển được (luôn nhận 100%). Chỉ thêm/xoá được **đến hết ngày 15** của tháng; sau ngày 15 là chốt, không sửa được nữa. Bấm **Tạo KPI** để áp dụng.
+   - **Trưởng ca luân chuyển chi nhánh khác**: chọn trưởng ca chuyển đi và ngày bắt đầu, tick các trưởng ca nhận (mặc định tất cả). Nhân viên của nhóm được chia lần lượt cho các trưởng ca đã tick; có thể đổi từng nhân viên sang nhóm khác ở ô **vào nhóm**. Từ ngày đó trưởng ca chuyển đi không còn KPI ở cửa hàng này, và KPI của trưởng ca nhận = tổng nhóm mới (gồm nhân viên nhận thêm). Mỗi trưởng ca một lần mỗi tháng; xoá dòng để làm lại. Bấm **Tạo KPI** rồi **Duyệt** để áp dụng.
 3. **Tạo KPI**: mỗi lần tạo là một phiên bản mới, bản cũ giữ nguyên.
 4. **Xem trước** rồi **Duyệt**. Bản đã duyệt không sửa được; muốn thay phải tạo bản mới và xác nhận thay thế.
 
@@ -58,7 +59,7 @@ Phần **Target tháng** và **Phân bổ theo ca** bên dưới cho sửa số 
 
 ![Xuất Excel](huong-dan/xuat-excel.png)
 
-- **File import KPI nhân viên**: đúng mẫu sheet `KPI target nhân viên ngày` (tiêu đề, mã cột, mỗi nhân viên mỗi ngày một dòng), dùng để import vào hệ thống.
+- **File import KPI nhân viên**: đúng mẫu sheet `KPI target nhân viên ngày` (tiêu đề, mã cột, mỗi nhân viên mỗi ngày một dòng), dùng để import vào hệ thống. Thứ tự dòng theo sơ đồ cây: Quản lý, rồi từng trưởng ca và ngay sau đó là nhân viên trong nhóm của trưởng ca đó. Số làm tròn 2 chữ số thập phân.
 - **Tổng hợp tháng**: mỗi nhân viên một dòng, tổng 9 chỉ số.
 - **KPI một nhân viên**: như file import, chỉ một người.
 

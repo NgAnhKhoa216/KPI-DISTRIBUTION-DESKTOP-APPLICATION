@@ -11,6 +11,7 @@ import {
 import { useApp } from "../app-context";
 import { ColumnMap } from "../components/ColumnMap";
 import { LeaveTransfers } from "../components/LeaveTransfers";
+import { LeaderMoves } from "../components/LeaderMoves";
 import { DataTable } from "../components/DataTable";
 import {
   Badge,
@@ -311,11 +312,19 @@ export default function DailyKpi({ go }: { go: (p: PageId) => void }) {
             />
           </Panel>
           {app.period && (
-            <LeaveTransfers
-              key={app.period.id}
-              periodId={app.period.id}
-              month={v.params.month}
-            />
+            <>
+              <LeaveTransfers
+                key={app.period.id}
+                periodId={app.period.id}
+                month={v.params.month}
+              />
+              <LeaderMoves
+                key={`m${app.period.id}`}
+                periodId={app.period.id}
+                month={v.params.month}
+                tree={v.tree}
+              />
+            </>
           )}
         </Step>
 

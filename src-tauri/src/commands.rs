@@ -593,3 +593,18 @@ pub async fn import_month_results(st: State<'_, AppState>, period_id: i64, path:
     log::info!("month-end results: {} people from {file}", rows.len());
     Ok(rows.len())
 }
+
+#[tauri::command]
+pub async fn list_moves(st: State<'_, AppState>, period_id: i64) -> Res<Vec<db::MoveRow>> {
+    db::list_moves(&pool(&st).await?, period_id).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn add_move(st: State<'_, AppState>, period_id: i64, moved: kpi_engine::LeaderMove) -> Res<i64> {
+    db::add_move(&pool(&st).await?, period_id, &moved).await.map_err(s)
+}
+
+#[tauri::command]
+pub async fn delete_move(st: State<'_, AppState>, id: i64) -> Res<()> {
+    db::delete_move(&pool(&st).await?, id).await.map_err(s)
+}

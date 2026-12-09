@@ -88,7 +88,9 @@ pub async fn get_actuals(pool: &PgPool, period_id: i64) -> Result<Actuals> {
     // employees with KPI, plus anyone who has an actual typed in
     let rows = sqlx::query_as::<_, (i64, String, String, String)>(
         "select e.id, e.code, e.name, r.name from employees e join employee_roles r on r.id = e.role_id
-         join monthly_kpi_periods p on p.store_id = e.store_id where p.id = $1 order by (r.name = 'QUẢN LÝ') desc, lower(e.code)",
+         join monthly_kpi_periods p on p.store_id = e.store_id
+         left join employee_shift_assignments a on a.period_id = p.id and a.employee_id = e.id
+         where p.id = $1 order by (r.name = 'QUẢN LÝ') desc, a.team_order nulls last, a.slot_order, lower(e.code)",
     )
     .bind(period_id)
     .fetch_all(pool)

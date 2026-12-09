@@ -55,6 +55,13 @@ export type Transfers = {
   locked: boolean;
 };
 
+/** Trưởng ca luân chuyển: from `start` the leader leaves; each member [code, new leader] joins that team. */
+export type LeaderMove = {
+  leader: string;
+  start: string;
+  members: [string, string][];
+};
+
 /** Thực đạt cuối tháng vs the month total of the KPI version (approved, else latest). */
 export type ActualRow = {
   employee_id: number;
@@ -259,6 +266,11 @@ export const api = {
   addTransfer: (periodId: number, transfer: LeaveTransfer) =>
     invoke<number>("add_transfer", { periodId, transfer }),
   deleteTransfer: (id: number) => invoke<void>("delete_transfer", { id }),
+  listMoves: (periodId: number) =>
+    invoke<(LeaderMove & { id: number })[]>("list_moves", { periodId }),
+  addMove: (periodId: number, moved: LeaderMove) =>
+    invoke<number>("add_move", { periodId, moved }),
+  deleteMove: (id: number) => invoke<void>("delete_move", { id }),
   deleteStore: (storeId: number) => invoke<void>("delete_store", { storeId }),
   deletePeriod: (periodId: number) =>
     invoke<void>("delete_period", { periodId }),

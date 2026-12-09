@@ -2,7 +2,7 @@
 
 use crate::{audit, Error, Result};
 use chrono::{DateTime, NaiveDate, Utc};
-use kpi_engine::{compute_targets, transfer_deadline, Employee, LeaveTransfer, MonthlyParams};
+use kpi_engine::{compute_targets, transfer_deadline, Employee, LeaderMove, LeaveTransfer, MonthlyParams};
 use serde::Serialize;
 use serde_json::json;
 use sqlx::{FromRow, PgPool};
@@ -433,5 +433,100 @@ pub async fn delete_transfer(pool: &PgPool, id: i64, today: NaiveDate) -> Result
         .bind(id)
         .execute(pool)
         .await?;
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MoveRow {
+    pub id: i64,
+    #[serde(flatten)]
+    pub moved: LeaderMove,
+}
+
+pub async fn list_moves(pool: &PgPool, period_id: i64) -> Result<Vec<MoveRow>> {
+    Ok(sqlx::query_as::<_, (i64, String, NaiveDate, Vec<String>, Vec<String>)>(
+        "select m.id, l.code, m.start_date,
+                array(select e.code from leader_move_members x join employees e on e.id = x.member_employee_id
+                      where x.move_id = m.id order by e.code),
+                array(select t.code from leader_move_members x join employees e on e.id = x.member_employee_id
+                      join employees t on t.id = x.to_leader_employee_id where x.move_id = m.id order by e.code)
+         from leader_moves m join employees l on l.id = m.leader_employee_id
+         where m.period_id = $1 order by m.start_date, m.id",
+    )
+    .bind(period_id)
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .map(|(id, leader, start, members, to)| MoveRow {
+        id,
+        moved: LeaderMove {
+            leader,
+            start,
+            members: members.into_iter().zip(to).collect(),
+        },
+    })
+    .collect())
+}
+
+/// Trưởng ca luân chuyển: one move per leader and month.
+pub async fn add_move(pool: &PgPool, period_id: i64, m: &LeaderMove) -> Result<i64> {
+    let month: NaiveDate = sqlx::query_scalar("select month from monthly_kpi_periods where id = $1")
+        .bind(period_id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| Error::NotFound(format!("kỳ {period_id}")))?;
+    let last = month + chrono::Months::new(1) - chrono::Days::new(1);
+    if m.start < month || m.start > last {
+        return Err(Error::Invalid("Ngày luân chuyển phải nằm trong tháng".into()));
+    }
+    if m.members.is_empty() {
+        return Err(Error::Invalid("Trưởng ca này chưa có nhân viên để chia".into()));
+    }
+    if m.members.iter().any(|(_, to)| to.eq_ignore_ascii_case(&m.leader)) {
+        return Err(Error::Invalid("Chọn trưởng ca nhận khác trưởng ca luân chuyển".into()));
+    }
+    let emp = |code: String| async move {
+        sqlx::query_scalar::<_, i64>(
+            "select e.id from employees e join monthly_kpi_periods p on p.store_id = e.store_id
+             where p.id = $1 and lower(e.code) = lower($2)",
+        )
+        .bind(period_id)
+        .bind(&code)
+        .fetch_optional(pool)
+        .await?
+        .ok_or(Error::NotFound(format!("nhân viên {code}")))
+    };
+    let leader = emp(m.leader.clone()).await?;
+    let (mut members, mut to) = (Vec::new(), Vec::new());
+    for (c, l) in &m.members {
+        members.push(emp(c.clone()).await?);
+        to.push(emp(l.clone()).await?);
+    }
+    let mut tx = pool.begin().await?;
+    let id: i64 = sqlx::query_scalar(
+        "insert into leader_moves (period_id, leader_employee_id, start_date) values ($1, $2, $3)
+         on conflict (period_id, leader_employee_id) do nothing returning id",
+    )
+    .bind(period_id)
+    .bind(leader)
+    .bind(m.start)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| Error::Invalid("Trưởng ca này đã có luân chuyển trong tháng; xoá dòng cũ trước".into()))?;
+    sqlx::query(
+        "insert into leader_move_members (move_id, member_employee_id, to_leader_employee_id)
+         select $1, * from unnest($2::bigint[], $3::bigint[]) on conflict do nothing",
+    )
+    .bind(id)
+    .bind(&members)
+    .bind(&to)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(id)
+}
+
+pub async fn delete_move(pool: &PgPool, id: i64) -> Result<()> {
+    sqlx::query("delete from leader_moves where id = $1").bind(id).execute(pool).await?;
     Ok(())
 }

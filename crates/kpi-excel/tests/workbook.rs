@@ -71,7 +71,7 @@ fn export_round_trip() {
     for (i, g) in gen.rows.iter().enumerate() {
         let got = row(7 + i as u32);
         for (j, m) in Metric::ALL.iter().enumerate() {
-            assert_eq!(got[7 + j], Data::Float(g.kpi.get(*m)), "row {i} {:?}", m);
+            assert_eq!(got[7 + j], Data::Float((g.kpi.get(*m) * 100.0).round() / 100.0), "row {i} {:?}", m);
         }
     }
 
@@ -131,7 +131,8 @@ fn export_matches_original_sheet() {
             let (a, b) = (norm(orig.get_value((r, c))), norm(ours.get_value((r, c))));
             match (&a, &b) {
                 (Data::Float(x), Data::Float(y)) => {
-                    assert!((x - y).abs() <= 1e-9 * x.abs().max(1.0), "{r},{c}: excel {x} app {y}")
+                    // the app keeps 2 decimals, as the store's import template does
+                    assert!((x - y).abs() <= 0.005 + 1e-9, "{r},{c}: excel {x} app {y}")
                 }
                 _ => assert_eq!(a, b, "cell row {} col {}", r + 1, c + 1),
             }
