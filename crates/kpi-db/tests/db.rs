@@ -481,9 +481,9 @@ async fn leave_transfers_apply_and_lock_after_15th(pool: PgPool) {
 }
 
 /// Trưởng ca luân chuyển: from the move date the leader has no rows and the other leader's KPI is
-/// the sum of both teams.
+/// still the sum of their own team.
 #[sqlx::test(migrator = "kpi_db::MIGRATOR")]
-async fn leader_move_hands_the_team_to_other_leaders(pool: PgPool) {
+async fn leader_move_keeps_the_other_teams(pool: PgPool) {
     let nov = seed(&pool).await;
     let d = |s: &str| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap();
     let (_, _, tree) = so_do_input();
@@ -526,10 +526,7 @@ async fn leader_move_hands_the_team_to_other_leaders(pool: PgPool) {
             .map(|r| r.kpi.bill_count)
             .sum()
     };
-    let members: Vec<String> = led[..2]
-        .iter()
-        .flat_map(|t| t.members.iter().filter_map(|s| s.employee.clone()))
-        .collect();
+    let members: Vec<String> = led[1].members.iter().filter_map(|s| s.employee.clone()).collect();
     assert!((bills("2026-11-25", std::slice::from_ref(&stay)) - bills("2026-11-25", &members)).abs() < 1e-9);
 
     // the backup carries the move

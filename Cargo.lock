@@ -2247,7 +2247,7 @@ dependencies = [
 
 [[package]]
 name = "kpi-app"
-version = "0.16.0"
+version = "0.16.1"
 dependencies = [
  "chrono",
  "kpi-db",
@@ -2267,7 +2267,7 @@ dependencies = [
 
 [[package]]
 name = "kpi-db"
-version = "0.16.0"
+version = "0.16.1"
 dependencies = [
  "chrono",
  "kpi-engine",
@@ -2280,7 +2280,7 @@ dependencies = [
 
 [[package]]
 name = "kpi-engine"
-version = "0.16.0"
+version = "0.16.1"
 dependencies = [
  "chrono",
  "serde",
@@ -2290,7 +2290,7 @@ dependencies = [
 
 [[package]]
 name = "kpi-excel"
-version = "0.16.0"
+version = "0.16.1"
 dependencies = [
  "calamine",
  "chrono",

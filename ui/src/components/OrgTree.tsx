@@ -109,7 +109,9 @@ function Received({
   return (
     <div className="w-44 rounded-lg border border-dashed border-act bg-white px-3 py-2 text-left text-[11px]">
       <div className="font-semibold text-act">Nhận từ nhóm {from}</div>
-      <div className="text-muted">từ ngày {dateLabel(start)}</div>
+      <div className="text-muted">
+        từ ngày {dateLabel(start)} · không cộng vào KPI
+      </div>
       {/* divs, not ul/li: .org styles every ul/li as a tree branch */}
       <div className="mt-1">
         {names.map((n) => (
