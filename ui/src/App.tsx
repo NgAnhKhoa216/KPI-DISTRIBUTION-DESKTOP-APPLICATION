@@ -155,12 +155,35 @@ function Shell() {
   );
 }
 
-/** "+ Chi nhánh": creates a store (mã, tên, số phòng) and selects it. */
+/** "Chi nhánh…": edit the selected store (mã, tên), add a store, or delete the selected one. */
 function NewStore() {
   const app = useApp();
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ code: "", name: "", rooms: "24" });
+  const [cur, setCur] = useState({ code: "", name: "" });
   const [busy, setBusy] = useState(false);
+  const toggle = () => {
+    if (!open && app.store)
+      setCur({ code: app.store.code, name: app.store.name });
+    setOpen(!open);
+  };
+  async function rename() {
+    const s = app.store;
+    if (!s) return;
+    setBusy(true);
+    try {
+      await api.updateStore(s.id, cur.code, cur.name);
+      app.toast(
+        `Đã lưu chi nhánh ${cur.name.trim()}. Tạo lại phiên bản KPI để file xuất dùng tên mới.`,
+      );
+      setOpen(false);
+      await app.reload({ storeId: s.id });
+    } catch (e) {
+      app.fail(e);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function removeStore() {
     const s = app.store;
     if (!s) return;
@@ -203,65 +226,98 @@ function NewStore() {
   }
   return (
     <div className="relative">
-      <Button
-        variant="ghost"
-        onClick={() => setOpen(!open)}
-        disabled={!app.connected}
-      >
+      <Button variant="ghost" onClick={toggle} disabled={!app.connected}>
         Chi nhánh…
       </Button>
       {open && (
-        <form
-          className="absolute left-0 top-10 z-20 grid w-80 gap-2 rounded-xl border border-line bg-white p-3 shadow-lg"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void save();
-          }}
-        >
-          <div className="font-semibold">Thêm chi nhánh</div>
-          <Input
-            required
-            placeholder="Mã chi nhánh (VD 8)"
-            value={f.code}
-            onChange={(e) => setF({ ...f, code: e.target.value })}
-          />
-          <Input
-            required
-            placeholder="Tên chi nhánh"
-            value={f.name}
-            onChange={(e) => setF({ ...f, name: e.target.value })}
-          />
-          <label className="flex items-center gap-2 text-muted">
-            Số phòng
+        <div className="absolute left-0 top-10 z-20 grid w-80 gap-3 rounded-xl border border-line bg-white p-3 shadow-lg">
+          {app.store && (
+            <form
+              className="grid gap-2 border-b border-line pb-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void rename();
+              }}
+            >
+              <div className="font-semibold">Sửa chi nhánh đang chọn</div>
+              <label className="grid gap-1 text-muted">
+                Mã chi nhánh (cột store_code)
+                <Input
+                  required
+                  value={cur.code}
+                  onChange={(e) => setCur({ ...cur, code: e.target.value })}
+                />
+              </label>
+              <label className="grid gap-1 text-muted">
+                Tên chi nhánh (cột store_name, VD ICOOL Dương Bá Trạc)
+                <Input
+                  required
+                  value={cur.name}
+                  onChange={(e) => setCur({ ...cur, name: e.target.value })}
+                />
+              </label>
+              <Button
+                variant="primary"
+                type="submit"
+                busy={busy}
+                className="justify-self-start"
+              >
+                Lưu
+              </Button>
+            </form>
+          )}
+          <form
+            className="grid gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save();
+            }}
+          >
+            <div className="font-semibold">Thêm chi nhánh</div>
             <Input
               required
-              type="number"
-              min={1}
-              step={1}
-              value={f.rooms}
-              onChange={(e) => setF({ ...f, rooms: e.target.value })}
-              className="w-24"
+              placeholder="Mã chi nhánh (VD 8)"
+              value={f.code}
+              onChange={(e) => setF({ ...f, code: e.target.value })}
             />
-          </label>
-          <div className="flex gap-2">
-            <Button variant="primary" type="submit" busy={busy}>
-              Thêm
-            </Button>
-            <Button type="button" onClick={() => setOpen(false)}>
-              Huỷ
-            </Button>
-          </div>
-          {app.store && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="justify-self-start text-bad"
-              onClick={removeStore}
-            >
-              Xoá chi nhánh {app.store.name}…
-            </Button>
-          )}
-        </form>
+            <Input
+              required
+              placeholder="Tên chi nhánh"
+              value={f.name}
+              onChange={(e) => setF({ ...f, name: e.target.value })}
+            />
+            <label className="flex items-center gap-2 text-muted">
+              Số phòng
+              <Input
+                required
+                type="number"
+                min={1}
+                step={1}
+                value={f.rooms}
+                onChange={(e) => setF({ ...f, rooms: e.target.value })}
+                className="w-24"
+              />
+            </label>
+            <div className="flex gap-2">
+              <Button variant="primary" type="submit" busy={busy}>
+                Thêm
+              </Button>
+              <Button type="button" onClick={() => setOpen(false)}>
+                Huỷ
+              </Button>
+            </div>
+            {app.store && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="justify-self-start text-bad"
+                onClick={removeStore}
+              >
+                Xoá chi nhánh {app.store.name}…
+              </Button>
+            )}
+          </form>
+        </div>
       )}
     </div>
   );

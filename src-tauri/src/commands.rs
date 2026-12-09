@@ -145,6 +145,15 @@ pub async fn list_stores(st: State<'_, AppState>) -> Res<Vec<db::StoreRow>> {
 }
 
 #[tauri::command]
+pub async fn update_store(st: State<'_, AppState>, store_id: i64, code: String, name: String) -> Res<()> {
+    let (code, name) = (code.trim(), name.trim());
+    if code.is_empty() || name.is_empty() {
+        return Err("Cần mã và tên chi nhánh".into());
+    }
+    db::update_store(&pool(&st).await?, store_id, code, name).await.map_err(s)
+}
+
+#[tauri::command]
 pub async fn create_store(st: State<'_, AppState>, code: String, name: String, rooms: f64) -> Res<i64> {
     let (code, name) = (code.trim(), name.trim());
     if code.is_empty() || name.is_empty() || rooms.is_nan() || rooms <= 0.0 {
