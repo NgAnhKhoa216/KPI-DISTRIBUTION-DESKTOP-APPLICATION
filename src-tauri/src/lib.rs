@@ -61,6 +61,7 @@ pub fn run() {
             commands::list_employees,
             commands::save_employee,
             commands::set_employee_active,
+            commands::swap_code_sale,
             commands::list_periods,
             commands::create_period,
             commands::copy_period_setup,

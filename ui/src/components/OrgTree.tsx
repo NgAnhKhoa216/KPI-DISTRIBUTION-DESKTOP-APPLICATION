@@ -1,7 +1,7 @@
-import { useEffect, useRef } from "react";
-import type { ActualRow, Tree } from "../api";
-import { isManagerRole } from "../api";
-import { num } from "../format";
+import { useEffect, useRef, useState } from "react";
+import type { ActualRow, LeaderMove, Tree } from "../api";
+import { api, isManagerRole } from "../api";
+import { dateLabel, num } from "../format";
 import { actualOf, labelOf, ratio, targetOf, text, type Key } from "./Actuals";
 
 /** % ring: violet arc over a grey track, the % in the middle. */
@@ -36,12 +36,15 @@ function Card({
   rows,
   metric,
   boss,
+  note,
   top,
 }: {
   code: string | null;
   rows: ActualRow[];
   metric: Key;
   boss?: string;
+  /** Luân chuyển: "Chuyển đi từ …" / "Từ … sang nhóm …". */
+  note?: string;
   top?: boolean;
 }) {
   const r = rows.find((x) => x.code.toLowerCase() === code?.toLowerCase());
@@ -66,6 +69,14 @@ function Card({
       {boss && (
         <div className="truncate text-[10px] text-act">Quản lý: {boss}</div>
       )}
+      {note && (
+        <div
+          className="text-[10px] font-semibold leading-tight text-bad"
+          title={note}
+        >
+          {note}
+        </div>
+      )}
       <div className="mt-1.5 flex items-center gap-2 rounded bg-paper px-2 py-1">
         <div className="min-w-0 flex-1">
           <div className="text-[10px] uppercase text-muted">
@@ -85,16 +96,55 @@ function Card({
   );
 }
 
-/** Sơ đồ cây: manager, then each team leader with their members, showing actual / target. */
+/** Nhánh phụ: members a leader receives from a moved leader's team, from the move date. */
+function Received({
+  from,
+  start,
+  names,
+}: {
+  from: string;
+  start: string;
+  names: string[];
+}) {
+  return (
+    <div className="w-44 rounded-lg border border-dashed border-act bg-white px-3 py-2 text-left text-[11px]">
+      <div className="font-semibold text-act">Nhận từ nhóm {from}</div>
+      <div className="text-muted">từ ngày {dateLabel(start)}</div>
+      {/* divs, not ul/li: .org styles every ul/li as a tree branch */}
+      <div className="mt-1">
+        {names.map((n) => (
+          <div key={n} className="truncate">
+            • {n}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Sơ đồ cây: manager, then each team leader with their members, showing actual / target.
+ * Trưởng ca luân chuyển: the moved leader is marked, and each receiving leader gets a side branch
+ * with the members received and the date. */
 export function OrgTree({
   tree,
   rows,
   metric,
+  periodId,
 }: {
   tree: Tree;
   rows: ActualRow[];
   metric: Key;
+  periodId: number;
 }) {
+  const [moves, setMoves] = useState<LeaderMove[]>([]);
+  useEffect(() => {
+    api
+      .listMoves(periodId)
+      .then(setMoves)
+      .catch(() => setMoves([]));
+  }, [periodId]);
+  const same = (a: string | null, b: string | null) =>
+    !!a && !!b && a.toLowerCase() === b.toLowerCase();
   const name = (c: string | null) =>
     rows.find((x) => x.code.toLowerCase() === c?.toLowerCase())?.name ??
     c ??
@@ -121,8 +171,17 @@ export function OrgTree({
                     rows={rows}
                     metric={metric}
                     boss={manager ? name(manager) : undefined}
+                    note={(() => {
+                      const m = moves.find((x) => same(x.leader, team.leader));
+                      return m
+                        ? `Chuyển đi từ ${dateLabel(m.start)}`
+                        : undefined;
+                    })()}
                   />
-                  {team.members.some((m) => m.employee) && (
+                  {(team.members.some((m) => m.employee) ||
+                    moves.some((x) =>
+                      x.members.some(([, to]) => same(to, team.leader)),
+                    )) && (
                     <ul>
                       {team.members
                         .filter((m) => m.employee)
@@ -133,9 +192,36 @@ export function OrgTree({
                               rows={rows}
                               metric={metric}
                               boss={team.leader ? name(team.leader) : undefined}
+                              note={(() => {
+                                const mv = moves.find((x) =>
+                                  same(x.leader, team.leader),
+                                );
+                                const to = mv?.members.find(([c]) =>
+                                  same(c, m.employee),
+                                )?.[1];
+                                return mv && to
+                                  ? `Từ ${dateLabel(mv.start)} sang nhóm ${name(to)}`
+                                  : undefined;
+                              })()}
                             />
                           </li>
                         ))}
+                      {moves.flatMap((mv) => {
+                        const got = mv.members.filter(([, to]) =>
+                          same(to, team.leader),
+                        );
+                        return got.length
+                          ? [
+                              <li key={`mv-${mv.leader}`}>
+                                <Received
+                                  from={name(mv.leader)}
+                                  start={mv.start}
+                                  names={got.map(([c]) => name(c))}
+                                />
+                              </li>,
+                            ]
+                          : [];
+                      })}
                     </ul>
                   )}
                 </li>

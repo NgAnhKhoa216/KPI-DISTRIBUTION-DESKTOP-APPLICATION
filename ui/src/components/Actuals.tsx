@@ -209,7 +209,12 @@ export function Actuals({ periodId }: { periodId: number }) {
           ))}
         </div>
         {asTree && app.view ? (
-          <OrgTree tree={app.view.tree} rows={data.rows} metric={metric} />
+          <OrgTree
+            tree={app.view.tree}
+            rows={data.rows}
+            metric={metric}
+            periodId={periodId}
+          />
         ) : (
           <table className="w-full">
             <thead className="text-[12px] text-ink-soft">

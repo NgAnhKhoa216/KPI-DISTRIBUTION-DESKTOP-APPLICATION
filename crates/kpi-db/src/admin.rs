@@ -112,6 +112,29 @@ async fn role_id(pool: &PgPool, name: &str) -> Result<i64> {
         .ok_or_else(|| Error::NotFound(format!("vai trò {name}")))
 }
 
+/// Swaps Mã NV and Sale of every employee of the store that has a Sale (both columns were typed
+/// the other way round). Returns how many employees changed.
+pub async fn swap_code_sale(pool: &PgPool, store_id: i64) -> Result<u64> {
+    let mut tx = pool.begin().await?;
+    let n = sqlx::query(
+        "update employees set code = sale_code, sale_code = code, updated_at = now()
+         where store_id = $1 and trim(coalesce(sale_code, '')) <> ''",
+    )
+    .bind(store_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|e| match &e {
+        sqlx::Error::Database(d) if d.is_unique_violation() => {
+            Error::Invalid("Đổi chỗ làm trùng mã nhân viên: có Sale trùng Mã NV của người khác".into())
+        }
+        _ => e.into(),
+    })?
+    .rows_affected();
+    audit(&mut tx, None, "SWAP_CODE_SALE", "stores", store_id, json!({ "employees": n })).await?;
+    tx.commit().await?;
+    Ok(n)
+}
+
 pub async fn update_employee(pool: &PgPool, id: i64, emp: &Employee) -> Result<()> {
     let role = role_id(pool, &emp.role).await?;
     let mut tx = pool.begin().await?;
